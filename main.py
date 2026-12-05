@@ -320,7 +320,8 @@ def create_interactive_case() -> CaseInput:
     )
 
     print(
-        'Example: {"amount":"25.50","currency":"USD"}'
+        'Example: {"country_code":"LB",'
+        '"amount":"25.50","currency":"USD"}'
     )
 
     print(
