@@ -1264,26 +1264,16 @@ def render_followup(state):
     ):
         return
 
-    st.divider()
-    st.subheader("Continue your conversation")
-
-    st.write(
-        "Ask another banking question, clarify something "
-        "in the answer, or continue with the same transaction."
-    )
-
     previous_cases = st.session_state.get(
         "bankassist_previous_cases",
         [],
     )
 
-    # Keep the session conversation bounded.
     if len(previous_cases) >= 5:
 
         st.info(
-            "This conversation has reached six reviewed "
-            "requests. Download any reports you wish to keep "
-            "and start a new request."
+            "Conversation limit reached. Download your "
+            "reports or start a separate conversation."
         )
 
         return
@@ -1293,52 +1283,48 @@ def render_followup(state):
         f"{state.case_id}"
     )
 
-    continuation = st.radio(
-        "What would you like to do?",
-        [
-            "Ask a related banking question",
-            "Continue the same transaction",
-        ],
-        key=prefix+"_type",
+    # Consent is retained for this conversation and provider.
+    consent = (
+        st.session_state.get("bankassist_consent_provider")
+        == state.provider
     )
 
-    same_transaction = (
-        continuation == "Continue the same transaction"
-    )
+    if not consent:
 
-    if same_transaction:
-
-        st.caption(
-            "Review and confirm the previous transaction "
-            "details. Change any information that is no "
-            "longer correct."
+        consent = st.checkbox(
+            "Allow non-sensitive questions and conversation "
+            "context to be sent to "
+            + PROVIDER_LABELS.get(state.provider, state.provider),
+            key=prefix+"_consent",
         )
 
-    else:
+        if consent:
+
+            st.session_state.bankassist_consent_provider = (
+                state.provider
+            )
+
+    if st.session_state.get(
+        "bankassist_fictional_conversation",
+        st.session_state.bankassist_demo,
+    ):
 
         st.caption(
-            "Previous questions provide context, but transaction "
-            "details will not be automatically inherited."
-        )
-
-    if st.session_state.bankassist_demo:
-
-        st.caption(
-            "You are continuing a fictional example. "
+            "You are continuing a fictional demonstration. "
             "Use fictional information only."
         )
 
-    with st.form(prefix+"_form_"+str(same_transaction)):
+    context_values = {}
+    confirmed = True
 
-        question = st.text_area(
-            "Your follow-up question",
-            height=110,
-            max_chars=4000,
-            placeholder=(
-                "Ask about the previous answer or "
-                "describe what has changed..."
-            ),
-            key=prefix+"_question",
+    with st.expander(
+        "Optional — continue or update the same transaction",
+        expanded=False,
+    ):
+
+        same_transaction = st.checkbox(
+            "Reuse or update the previous transaction details",
+            key=prefix+"_same_transaction",
         )
 
         if same_transaction:
@@ -1349,54 +1335,45 @@ def render_followup(state):
             )
 
             confirmed = st.checkbox(
-                "I confirm that these details apply "
-                "to my current follow-up.",
+                "I confirm these transaction details "
+                "apply to my next question.",
                 key=prefix+"_confirmed",
             )
 
         else:
 
-            context_values = {}
-            confirmed = True
+            st.caption(
+                "Related questions use conversation history "
+                "without automatically inheriting transaction facts."
+            )
 
-        st.caption(
-            "Never enter account numbers, actual IBANs, "
-            "passwords, security codes or other sensitive details."
-        )
+    st.caption(
+        "Automatic privacy screening enabled. "
+        "Never enter sensitive account information."
+    )
 
-        consent = st.checkbox(
-            "I consent to sending this question and relevant "
-            "non-sensitive conversation context to "
-            + PROVIDER_LABELS.get(state.provider, state.provider)
-            + ".",
-            key=prefix+"_consent_"+str(same_transaction),
-        )
+    # Must remain outside forms, tabs and other containers.
+    # Streamlit pins this input to the bottom of the page.
 
-        submitted = st.form_submit_button(
-            "Continue banking conversation →",
-            type="primary",
-            width="stretch",
-        )
+    question = st.chat_input(
+        "Ask another banking question...",
+        max_chars=4000,
+        key=prefix+"_chat",
+        disabled=not (consent and confirmed),
+    )
 
-    if not submitted:
+    if not question:
         return
 
-    if not consent or not confirmed:
-
-        st.warning(
-            "Please confirm the required consent "
-            "and transaction information."
-        )
-
-        return
-
+    # Automatically validate every new message.
     screened = screen_text(question)
 
     if screened.blocked:
 
-        st.error(
-            "Enter a valid follow-up question "
-            "without sensitive or unsafe information."
+        st.toast(
+            "Message blocked. Remove sensitive or unsafe "
+            "information before trying again.",
+            icon="⚠️",
         )
 
         return
@@ -1407,6 +1384,12 @@ def render_followup(state):
             context_values
         )
 
+        graph = st.session_state.bankassist_graph
+
+        previous_config = (
+            st.session_state.bankassist_config
+        )
+
         for action in get_urgent_actions(
             screened.safe_text,
             context,
@@ -1414,12 +1397,8 @@ def render_followup(state):
 
             st.warning(action)
 
-        graph = st.session_state.bankassist_graph
-
-        previous_config = st.session_state.bankassist_config
-
         with st.spinner(
-            "Preparing and reviewing your follow-up answer…"
+            "BankAssist is preparing your answer..."
         ):
 
             config, _ = start_followup(
@@ -1436,184 +1415,246 @@ def render_followup(state):
 
         st.session_state.bankassist_config = config
 
-        # Only original controlled fixtures qualify
-        # for unrestricted demonstration message inspection.
+        # Restrict full raw-message inspection to
+        # the original controlled demonstration.
         st.session_state.bankassist_demo = False
 
         st.rerun()
 
     except (ValueError, TypeError):
 
-        st.error(
-            "The follow-up or retained conversation context "
-            "could not be validated. Check your information "
-            "or start a separate banking request."
+        st.toast(
+            "The follow-up or conversation context "
+            "could not be validated.",
+            icon="⚠️",
         )
 
     except Exception:
 
-        st.error(
+        st.toast(
             "The follow-up could not be completed. "
-            "Your previous approved report remains available."
+            "Your previous answer remains available.",
+            icon="⚠️",
         )
 
 
 
 def render_workspace():
+
     initialize_workspace()
+
     config = st.session_state.bankassist_config
+
     if config is None:
+
         render_new_case()
+
         return
-    state = get_case_state(st.session_state.bankassist_graph, config)
-    render_conversation_history()
-    intent = state.triage.intent if state.triage else "unknown"
-    if state.triage is None:
 
-        title = "Banking request"
+    graph = st.session_state.bankassist_graph
 
-    elif state.assistance_mode == "general":
-
-        title = "General banking assistance"
-
-    elif state.assistance_mode == "practical":
-
-        title = "Practical banking assistance"
-
-    else:
-
-        title = INTENTS.get(intent, readable(intent))
-    left, right = st.columns([3, 1])
-    with left:
-        pagehead("Your banking request", title, f"{PROVIDER_LABELS.get(state.provider, state.provider)} · Case {str(state.case_id)[:8]}")
-    with right:
-        label, bg, fg = STATUS_STYLE.get(state.status, (readable(state.status), "#EDF1F6", "#44546A"))
-        st.markdown(f'<span class="bank-status" style="background:{bg};color:{fg}">{escape(label)}</span>', unsafe_allow_html=True)
-        st.button("New request", width="stretch", on_click=reset_workspace, help="Replaces the current case.")
-    # Show actual trace-derived progress, never simulated steps.
-    stages = [
-        ("triage", "01 · Understand request"),
-        ("investigator", "02 · Prepare answer"),
-        ("reviewer", "03 · Check answer"),
-        ("finalize", "04 · Present result"),
-    ]
-
-    successful = {
-        "triage": {"assist", "investigate"},
-        "investigator": {"review"},
-        "reviewer": {"approve"},
-        "finalize": {"completed"},
-    }
-    latest = {step.node: step.decision for step in state.trace}
-    html = '<div class="bank-stage">'
-    for node, label in stages:
-        css = "done" if latest.get(node) in successful[node] else "attention" if node in latest else ""
-        html += f'<span class="{css}">{label}</span>'
-    st.markdown(html + '</div>', unsafe_allow_html=True)
-    st.caption(
-        "Teal: successful stage decision · "
-        "Amber: attention needed or another decision · "
-        "Gray: not reached."
+    state = get_case_state(
+        graph,
+        config,
     )
 
-    with st.expander("What happens at each stage?"):
+    left, right = st.columns([4, 1])
 
-        st.markdown(
-            "**1. Understand — Triage Agent**  \n"
-            "Identifies your banking issue and selects "
-            "the appropriate assistance mode."
-        )
+    with left:
 
-        st.markdown(
-            "**2. Prepare answer — Investigator Agent**  \n"
-            "Generates banking guidance or retrieves "
-            "official regulatory evidence when applicable."
-        )
-
-        st.markdown(
-            "**3. Check answer — Reviewer Agent**  \n"
-            "Checks the proposed response for relevance, "
-            "unsupported claims and safety concerns."
-        )
-
-        st.markdown(
-            "**4. Present result — Finalization**  \n"
-            "Displays the approved answer and its limitations."
+        pagehead(
+            "Banking support",
+            "Ask BankAssist",
+            "Your banking conversation",
         )
 
         st.caption(
-            "Automated AI review is not independent "
-            "professional verification."
+            f"AI provider: "
+            f"{PROVIDER_LABELS.get(state.provider, state.provider)}"
+            f" · {readable(state.status)}"
         )
 
-    if state.triage is not None:
+    with right:
 
-        descriptions = {
-            "general": (
-                "General banking knowledge: explains concepts "
-                "without requiring transaction information."
-            ),
-            "practical": (
-                "Practical banking assistance: provides useful "
-                "next steps without making regulatory determinations."
-            ),
-            "regulatory": (
-                "Regulatory investigation: examines official US "
-                "references within the supported consumer banking scope."
-            ),
-        }
-
-        explanation = descriptions.get(
-            state.assistance_mode
+        st.button(
+            "New conversation",
+            width="stretch",
+            on_click=reset_workspace,
+            help="Clears the current conversation and its case context.",
         )
 
-        if explanation:
-            st.caption(explanation)
-
-    if st.session_state.bankassist_demo:
-        st.caption("Controlled demonstration — not a real customer record.")
-    if state.urgent_actions:
-        band("Immediate safety guidance", "red")
-        for action in state.urgent_actions:
-            st.text("• " + action)
-    if state.privacy_checked and state.safe_description:
-
-        with st.container(border=True):
-
-            st.markdown("**Your current question**")
-            st.text(state.safe_description)
-
-    if get_pending_questions(
-        st.session_state.bankassist_graph,
-        config,
+    if st.session_state.get(
+        "bankassist_fictional_conversation",
+        st.session_state.bankassist_demo,
     ):
 
-        render_clarification(state)
+        band(
+            "Fictional demonstration — "
+            "not a real customer record.",
+            "indigo",
+        )
 
-    else:
+    conversation, reports, diagnostics = st.tabs([
+        "💬 Conversation",
+        "📚 Reports & sources",
+        "⚙ Developer diagnostics",
+    ])
 
-        render_report(state)
+    with conversation:
+
+        render_conversation_history()
+
+        if state.privacy_checked and state.safe_description:
+
+            with st.chat_message("user"):
+
+                st.text(state.safe_description)
+
+        for clarification in state.clarification_history:
+
+            with st.chat_message("assistant", avatar="🏦"):
+
+                for question in clarification.questions:
+                    st.text(question)
+
+            with st.chat_message("user"):
+
+                st.text(clarification.answer)
+
+        if state.urgent_actions:
+
+            band("Immediate safety guidance", "red")
+
+            for action in state.urgent_actions:
+                st.text("• " + action)
+
+        if get_pending_questions(graph, config):
+
+            render_clarification(state)
+
+        elif state.status == "completed":
+
+            render_chat_answer(state)
+
+        else:
+
+            render_report(state)
+
+            if st.session_state.bankassist_previous_cases:
+
+                st.button(
+                    "Return to previous answer",
+                    on_click=restore_previous_case,
+                    key=f"ba_follow_back_{state.case_id}",
+                )
+
+    with reports:
+
+        st.subheader("Current report and information sources")
+
+        st.caption(
+            f"Case: {state.case_id}"
+        )
 
         if state.status == "completed":
 
+            render_report(state)
+
             render_answer_sources(state)
 
-            render_followup(state)
+        else:
 
-        elif st.session_state.bankassist_previous_cases:
-
-            st.button(
-                "Return to previous completed answer",
-                on_click=restore_previous_case,
-                key=f"ba_follow_back_{state.case_id}",
-                width="stretch",
+            st.info(
+                "A completed and approved report "
+                "is not yet available."
             )
 
-    with st.expander(
-        "Developer diagnostics · execution trace and API usage"
-    ):
+        previous_cases = st.session_state.get(
+            "bankassist_previous_cases",
+            [],
+        )
+
+        if previous_cases:
+
+            st.divider()
+
+            st.subheader("Previous conversation reports")
+
+            for number, entry in enumerate(
+                previous_cases, 1
+            ):
+
+                previous = get_case_state(
+                    graph,
+                    entry["config"],
+                )
+
+                report = previous.final_report
+
+                if report is None:
+                    continue
+
+                with st.container(border=True):
+
+                    st.caption(
+                        f"Question {number} · "
+                        f"{readable(report.assistance_mode)}"
+                    )
+
+                    st.text(
+                        previous.safe_description or ""
+                    )
+
+                    st.download_button(
+                        "Download previous report",
+                        report.model_dump_json(indent=2),
+                        file_name=f"bankassist_{report.case_id}.json",
+                        mime="application/json",
+                        key=f"previous_download_{report.case_id}",
+                    )
+
+        st.caption(
+            "Reports are retained in this session only. "
+            "Download anything you wish to keep."
+        )
+
+    with diagnostics:
+
+        st.subheader("Multi-agent execution")
+
+        st.markdown(
+            "**Triage Agent:** identifies the banking issue "
+            "and selects the assistance mode."
+        )
+
+        st.markdown(
+            "**Investigator Agent:** generates banking guidance "
+            "or retrieves regulatory evidence."
+        )
+
+        st.markdown(
+            "**Reviewer Agent:** checks the proposed answer."
+        )
+
+        st.markdown(
+            "**Finalization:** publishes the approved report."
+        )
+
+        st.divider()
 
         render_trace(state)
 
+        st.divider()
+
+        st.subheader("Actual API usage")
+
         render_usage(state.usage)
+
+    # IMPORTANT:
+    # This must be outside all three tabs so that
+    # st.chat_input stays pinned at the bottom.
+
+    if state.status == "completed":
+
+        render_followup(state)
 
