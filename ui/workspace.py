@@ -1525,10 +1525,44 @@ def render_workspace():
         band("Immediate safety guidance", "red")
         for action in state.urgent_actions:
             st.text("• " + action)
-    if get_pending_questions(st.session_state.bankassist_graph, config):
+    if state.privacy_checked and state.safe_description:
+
+        with st.container(border=True):
+
+            st.markdown("**Your current question**")
+            st.text(state.safe_description)
+
+    if get_pending_questions(
+        st.session_state.bankassist_graph,
+        config,
+    ):
+
         render_clarification(state)
+
     else:
+
         render_report(state)
-    with st.expander("Developer diagnostics · execution trace and API usage"):
+
+        if state.status == "completed":
+
+            render_answer_sources(state)
+
+            render_followup(state)
+
+        elif st.session_state.bankassist_previous_cases:
+
+            st.button(
+                "Return to previous completed answer",
+                on_click=restore_previous_case,
+                key=f"ba_follow_back_{state.case_id}",
+                width="stretch",
+            )
+
+    with st.expander(
+        "Developer diagnostics · execution trace and API usage"
+    ):
+
         render_trace(state)
+
         render_usage(state.usage)
+
