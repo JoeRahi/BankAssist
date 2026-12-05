@@ -1076,6 +1076,94 @@ def start_case(
 
     return config, result
 
+def start_followup(
+    graph,
+    previous_config: dict,
+    question: str,
+    context: CaseContext | None = None,
+):
+    """
+    Continue a conversation using a new independently
+    reviewed case and a fresh checkpoint thread.
+    """
+
+    previous = get_case_state(
+        graph,
+        previous_config,
+    )
+
+    report = previous.final_report
+
+    if (
+        previous.status != "completed"
+        or not previous.privacy_checked
+        or not previous.safe_description
+        or report is None
+        or report.status != "completed"
+        or report.case_id != previous.case_id
+        or report.review is None
+        or report.review.decision != "approve"
+    ):
+
+        raise ValueError(
+            "Follow-ups require a completed approved response."
+        )
+
+    # Only retain approved answer content.
+    points = []
+
+    if report.general_assistance is not None:
+
+        points.extend(
+            report.general_assistance.recommended_actions
+        )
+
+    else:
+
+        points.extend(
+            claim.text for claim in report.claims
+        )
+
+        points.extend(
+            action.text
+            for action in report.recommended_actions
+        )
+
+    turn = ConversationTurn(
+        question=previous.safe_description,
+        answer_summary=report.summary,
+        reviewed_points=points[:8],
+        clarifications=[
+            record.model_copy(deep=True)
+            for record in previous.clarification_history
+        ],
+    )
+
+    history = [
+        *previous.conversation_history,
+        turn,
+    ][-MAX_HISTORY_TURNS:]
+
+    # Never automatically inherit transaction facts.
+    # The application must explicitly supply confirmed context.
+    current_context = (
+        context.model_copy(deep=True)
+        if context is not None
+        else CaseContext()
+    )
+
+    case = CaseInput(
+        description=question,
+        context=current_context,
+    )
+
+    return start_case(
+        graph,
+        case,
+        provider=previous.provider,
+        conversation_history=history,
+    )
+
 
 # ==================================================
 # Public clarification resume function
