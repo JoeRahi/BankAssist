@@ -29,6 +29,8 @@ from bankassist.schemas import (
 from bankassist.state import (
     BankingState,
     ClarificationRecord,
+    ConversationTurn,
+    MAX_HISTORY_TURNS,
     new_case_state,
     get_thread_config,
     can_clarify,
@@ -42,7 +44,10 @@ from bankassist.privacy import (
     get_urgent_actions,
 )
 
-from bankassist.messages import to_json
+from bankassist.messages import (
+    to_json,
+    validate_conversation_history,
+)
 
 from agents.triage import triage_node
 from agents.investigator import investigator_node
@@ -1024,6 +1029,8 @@ def start_case(
     graph,
     case_input: CaseInput,
     provider=DEFAULT_PROVIDER,
+    *,
+    conversation_history: list[ConversationTurn] | None = None,
 ):
     """Screen input before it enters the checkpoint."""
 
@@ -1050,6 +1057,12 @@ def start_case(
     state = new_case_state(
         safe_input,
         provider=provider,
+    )
+
+    state.conversation_history = validate_conversation_history(
+        conversation_history
+        if conversation_history is not None
+        else []
     )
 
     config = get_thread_config(state)
