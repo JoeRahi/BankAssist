@@ -206,3 +206,6 @@ elif page == "Banking insights":
 
 elif page == "AI settings":
     render_settings()
+
+elif page == "Project demo":
+    render_project_demo()
