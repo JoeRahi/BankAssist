@@ -6,8 +6,14 @@ from langchain_core.messages import AIMessage, ToolMessage
 
 from bankassist.config import AVAILABLE_PROVIDERS, DEFAULT_PROVIDER
 from bankassist.schemas import CaseInput, CaseContext
-from bankassist.graph import (build_graph, start_case, resume_case, get_case_state,
-                              get_pending_questions)
+from bankassist.graph import (
+    build_graph,
+    start_case,
+    start_followup,
+    resume_case,
+    get_case_state,
+    get_pending_questions,
+)
 from bankassist.privacy import PRIVACY_NOTICE, screen_text, get_urgent_actions
 from bankassist.usage import summarize_usage
 from bankassist.messages import message_to_record
@@ -95,7 +101,9 @@ def initialize_workspace():
         st.session_state.bankassist_demo = False
     if "bankassist_form_version" not in st.session_state:
         st.session_state.bankassist_form_version = 0
+    if "bankassist_previous_cases" not in st.session_state:
 
+        st.session_state.bankassist_previous_cases = []
 
 def reset_workspace():
     # Remove widget data from the previous request as well as its checkpoint.
