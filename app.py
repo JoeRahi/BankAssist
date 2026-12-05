@@ -1,6 +1,7 @@
 """BankAssist portal entry point. Run with python -m streamlit run app.py."""
 import streamlit as st
 
+from ui.project_demo import render_project_demo
 from bankassist.config import APP_VERSION, DEFAULT_PROVIDER
 from ui.home import render_home
 from ui.knowledge import render_knowledge
@@ -95,10 +96,11 @@ initialize_workspace()
 # with the existing workspace and navigation callbacks.
 PAGE_LABELS = {
     "Overview": "Home",
-    "Banking assistant": "Ask BankAssist",
+    "Banking assistant": "Banking Chat",
+    "Project demo": "Project Demo",
     "Knowledge center": "Banking Library",
-    "Banking insights": "Complaint Analytics",
-    "AI settings": "AI Settings",
+    "Banking insights": "Analytics",
+    "AI settings": "Settings",
 }
 
 PAGE_DESCRIPTIONS = {
