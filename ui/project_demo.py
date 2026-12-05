@@ -1,524 +1,306 @@
-"""BankAssist university project demonstration."""
-
+"""Recording-focused live demonstrations using the existing BankAssist graph."""
 import json
-from pathlib import Path
-
-import pandas as pd
 import streamlit as st
+from langchain_core.messages import AIMessage, ToolMessage
 
+from bankassist.config import DEFAULT_PROVIDER
 from bankassist.graph import (
-    build_graph,
-    start_case,
-    get_case_state,
+    build_graph, start_case, resume_case, get_case_state, get_pending_questions,
 )
-
-from bankassist.messages import (
-    message_to_record,
-    print_messages,
-)
-
+from bankassist.messages import message_to_record, print_messages
+from bankassist.privacy import screen_text
+from bankassist.schemas import CaseInput
 from bankassist.usage import summarize_usage
-
 from main import create_demo_case
-
 from ui.workspace import (
-    pagehead,
-    render_report,
-    render_answer_sources,
-    render_trace,
-    render_usage,
+    pagehead, PROVIDER_LABELS, render_chat_answer, render_evidence,
+    render_timeline, render_draft,
 )
 
+SCENARIOS = {
+    "regulatory": "Duplicate debit card payment · regulatory RAG",
+    "general": "What is an IBAN? · general assistance",
+    "clarify": "Missing regulatory details · clarification and resume",
+    "refer": "What is AI? · domain referral",
+    "privacy": "Fictional PIN · local privacy screening",
+}
 
-ROOT = Path(__file__).resolve().parents[1]
 
-RESULTS_DIR = ROOT / "results" / "evaluation"
-
-
-# ==================================================
-# Actual quantitative evaluation
-# ==================================================
-
-def render_evaluation():
-
-    st.subheader("BANKING77 intent evaluation")
-
-    metrics_path = (
-        RESULTS_DIR / "intent_metrics.json"
-    )
-
-    if not metrics_path.exists():
-
-        st.info(
-            "Run evaluation/evaluate_intents.py "
-            "to generate the benchmark results."
+def scenario_case(name):
+    if name == "regulatory":
+        return create_demo_case()
+    if name == "clarify":
+        # Same fictional duplicate-payment scenario, with essential facts withheld.
+        case = create_demo_case()
+        return CaseInput(
+            description=("Both charges for the same debit card purchase are posted. "
+                         "I need a regulatory investigation and the applicable notice deadline "
+                         "under US banking regulations. What details do you need?"),
+            context=case.context.model_copy(update={
+                "jurisdiction": "UNKNOWN", "account_purpose": "unknown",
+            }),
         )
+    return CaseInput(description={
+        "general": "What is an IBAN?",
+        "refer": "What is AI?",
+        "privacy": "My PIN is 1234. Can you help me?",
+    }[name])
 
+
+def run_demo(name, case, provider):
+    # Always screen before creating a checkpoint or contacting a model.
+    screened = screen_text(case.description)
+    st.session_state.pop("project_demo_graph", None)
+    st.session_state.pop("project_demo_config", None)
+    st.session_state.pop("project_demo_blocked", None)
+    st.session_state.pop("project_demo_scenario_used", None)
+    if screened.blocked:
+        st.session_state.project_demo_blocked = True
+        st.session_state.project_demo_scenario_used = name
         return
-
+    if name == "privacy":
+        st.error("The fictional PIN was not blocked by screening. No external call was made.")
+        return
     try:
-
-        data = json.loads(
-            metrics_path.read_text(
-                encoding="utf-8"
-            )
-        )
-
-        dataset = data["dataset"]
-        metrics = data["metrics"]
-
-        best = max(
-            metrics.values(),
-            key=lambda item: item["accuracy"],
-        )
-
-        a, b, c, d = st.columns(4)
-
-        a.metric(
-            "Test questions",
-            f"{dataset['evaluated_test_rows']:,}",
-        )
-
-        b.metric(
-            "Intent categories",
-            dataset["number_of_categories"],
-        )
-
-        c.metric(
-            "Best accuracy",
-            f"{best['accuracy']:.2%}",
-        )
-
-        d.metric(
-            "Retrieval hit@5",
-            f"{data['retrieval_hit_at_5']:.2%}",
-        )
-
-        st.caption(
-            f"Training records: "
-            f"{dataset['train_rows']:,} · "
-            f"Excluded overlapping test records: "
-            f"{dataset['excluded_train_test_overlap']}"
-        )
-
-        names = {
-            "tfidf_top1": "TF-IDF",
-            "semantic_top1": "Semantic Top 1",
-            "semantic_knn5": "Semantic 5-NN",
-        }
-
-        rows = []
-
-        for key, values in metrics.items():
-
-            rows.append({
-                "Method": names.get(key, key),
-                "Accuracy": values["accuracy"] * 100,
-                "Precision": values["macro_precision"] * 100,
-                "Recall": values["macro_recall"] * 100,
-                "F1": values["macro_f1"] * 100,
-            })
-
-        frame = pd.DataFrame(rows)
-
-        st.subheader("Classification performance")
-
-        st.bar_chart(
-            frame.set_index("Method")[
-                ["Accuracy", "F1"]
-            ],
-        )
-
-        st.dataframe(
-            frame.round(2),
-            hide_index=True,
-            width="stretch",
-        )
-
-        st.caption(
-            "All performance values in the table "
-            "are percentages."
-        )
-
-        st.subheader("Computational performance")
-
-        a, b, c = st.columns(3)
-
-        a.metric(
-            "Benchmark runtime",
-            f"{data['total_runtime_seconds']:.2f} s",
-        )
-
-        b.metric(
-            "Embedding dimensions",
-            data["embedding_dimension"],
-        )
-
-        c.metric(
-            "External LLM calls",
-            data["external_llm_api_requests"],
-        )
-
-        st.info(
-            "These results measure offline intent "
-            "classification and semantic retrieval, "
-            "not end-to-end LLM accuracy."
-        )
-
-        with st.expander(
-            "Dataset integrity and methodology"
-        ):
-
-            st.json(dataset)
-
-            st.write(
-                "Embedding model: "
-                + data["embedding_model"]
-            )
-
-            for limitation in data["limitations"]:
-
-                st.text("• " + limitation)
-
-        st.download_button(
-            "Download benchmark metrics",
-            metrics_path.read_bytes(),
-            file_name="intent_metrics.json",
-            mime="application/json",
-        )
-
-    except (
-        OSError,
-        ValueError,
-        KeyError,
-        TypeError,
-    ):
-
-        st.error(
-            "The saved evaluation results "
-            "could not be loaded."
-        )
+        with st.spinner("Executing the real LangGraph workflow…"):
+            graph = build_graph()
+            config, _ = start_case(graph, case, provider=provider)
+            state = get_case_state(graph, config)
+            print_messages(state.messages)
+        st.session_state.project_demo_graph = graph
+        st.session_state.project_demo_config = config
+        st.session_state.project_demo_scenario_used = name
+    except Exception as exc:
+        st.error(f"Demonstration could not complete ({type(exc).__name__}). Check provider and local configuration.")
 
 
-# ==================================================
-# Live technical demonstration
-# ==================================================
-
-def render_live_demo():
-
-    case = create_demo_case()
-
-    st.subheader("Duplicate debit card payment")
-
-    st.caption(
-        "Fictional demonstration — "
-        "not a real customer record."
-    )
-
-    st.write(case.description)
-
-    a, b, c = st.columns(3)
-
-    a.metric("Jurisdiction", "United States")
-
-    b.metric(
-        "Amount",
-        f"{case.context.amount} "
-        f"{case.context.currency}",
-    )
-
-    c.metric("Account use", "Personal")
-
-    st.caption(
-        "Provider: Google Gemini. Running the "
-        "demonstration sends fictional case information "
-        "to the configured external AI provider."
-    )
-
-    if st.button(
-        "Run demonstration",
-        type="primary",
-        width="stretch",
-        key="project_demo_run",
-    ):
-
-        # Independent graph: does not replace
-        # the ordinary banking conversation.
-
-        st.session_state.pop(
-            "project_demo_config", None
-        )
-
-        st.session_state.pop(
-            "project_demo_graph", None
-        )
-
-        try:
-
-            with st.spinner(
-                "Executing the multi-agent workflow..."
-            ):
-
-                graph = build_graph()
-
-                config, _ = start_case(
-                    graph,
-                    case,
-                    provider="gemini",
-                )
-
-                state = get_case_state(
-                    graph,
-                    config,
-                )
-
-                # Print real LangChain messages
-                # to the terminal for inspection.
-
-                print_messages(state.messages)
-
-            st.session_state.project_demo_graph = graph
-
-            st.session_state.project_demo_config = config
-
-        except Exception:
-
-            st.error(
-                "Demonstration failed. Check the "
-                "provider and local configuration."
-            )
-
-            return
-
-    config = st.session_state.get(
-        "project_demo_config"
-    )
-
-    if config is None:
+def show_clarification(graph, config, state):
+    questions = get_pending_questions(graph, config)
+    if not questions:
         return
-
-    graph = st.session_state.project_demo_graph
-
-    state = get_case_state(
-        graph,
-        config,
-    )
-
-    report = state.final_report
-
-    usage = summarize_usage(state.usage)
-
-    st.divider()
-
-    st.subheader("Actual execution results")
-
-    a, b, c, d = st.columns(4)
-
-    a.metric("Status", state.status.capitalize())
-
-    b.metric(
-        "Evidence passages",
-        len(report.evidence) if report else 0,
-    )
-
-    c.metric(
-        "API attempts",
-        usage["attempts"],
-    )
-
-    d.metric(
-        "Reported tokens",
-        f"{usage['known_total_tokens']:,}",
-    )
-
-    st.caption(
-        f"Case ID: {state.case_id} · "
-        f"API latency: "
-        f"{usage['api_latency_seconds']:.2f} s"
-    )
-
-    if state.error_message:
-
-        st.error(state.error_message)
-
-    result_tab, execution_tab, messages_tab, state_tab = (
-        st.tabs([
-            "Banking report",
-            "Execution & tools",
-            "Messages & SOM",
-            "State & checkpoints",
-        ])
-    )
-
-    # ----------------------------------------------
-    # Approved report and actual sources
-    # ----------------------------------------------
-
-    with result_tab:
-
-        render_report(state)
-
-        render_answer_sources(state)
-
-    # ----------------------------------------------
-    # Graph trace and actual tool calls
-    # ----------------------------------------------
-
-    with execution_tab:
-
-        st.subheader("LangGraph execution")
-
-        render_trace(state)
-
-        st.divider()
-
-        st.subheader("Actual API usage")
-
-        render_usage(state.usage)
-
-    # ----------------------------------------------
-    # Actual LangChain message inspection
-    # ----------------------------------------------
-
-    with messages_tab:
-
-        st.subheader("Message types")
-
-        records = [
-            message_to_record(message)
-            for message in state.messages
+    st.warning("Workflow paused: clarification required. The same checkpoint thread will resume after your response.")
+    prefix = f"project_clarify_{state.case_id}_{state.clarification_count}"
+    with st.form(prefix + "_form"):
+        for question in questions:
+            st.text(question)
+        answer = st.text_area("Fictional clarification response", max_chars=4000,
+                              key=prefix + "_answer")
+        # Keep the controlled demo focused on the three regulatory prerequisites.
+        fields = [
+            ("jurisdiction", "Regulatory jurisdiction", ["UNKNOWN", "US", "OTHER"]),
+            ("account_purpose", "Account use", ["unknown", "consumer", "business"]),
+            ("payment_method", "Payment method", ["unknown", "debit_card", "credit_card", "atm", "direct_debit", "domestic_transfer", "international_transfer", "other"]),
         ]
-
-        if records:
-
-            counts = pd.Series([
-                record["type"]
-                for record in records
-            ]).value_counts()
-
-            st.dataframe(
-                counts.rename("Count")
-                .rename_axis("Message type")
-                .reset_index(),
-                hide_index=True,
-                width="stretch",
-            )
-
-        for number, record in enumerate(
-            records, 1
-        ):
-
-            with st.expander(
-                f"{number}. {record['type']}"
-            ):
-
-                st.json(record)
-
-        st.divider()
-
-        st.subheader(
-            "Structured Pydantic outputs"
+        labels = {"UNKNOWN": "Not confirmed", "unknown": "Not confirmed", "US": "United States", "OTHER": "Outside the US", "consumer": "Personal / household", "business": "Business"}
+        values = {}
+        for column, (field, label, choices) in zip(st.columns(3), fields):
+            current_value = getattr(state.context, field)
+            values[field] = column.selectbox(label, choices,
+                index=choices.index(current_value) if current_value in choices else 0,
+                format_func=lambda v: labels.get(v, v.replace("_", " ").title()),
+                key=prefix + "_" + field)
+        st.caption("Confirm only facts supplied for the fictional case. Unspecified timing details remain unknown.")
+        submitted = st.form_submit_button(
+            "Resume same checkpoint", type="primary",
+            disabled=not st.session_state.get(f"project_demo_consent_{state.provider}", False),
         )
-
-        for title, value in [
-            ("TriageResult", state.triage),
-            ("InvestigationResult", state.investigation),
-            ("ReviewResult", state.review),
-        ]:
-
-            if value is not None:
-
-                with st.expander(title):
-
-                    st.json(
-                        value.model_dump(
-                            mode="json"
-                        )
-                    )
-
-    # ----------------------------------------------
-    # Real checkpoint history
-    # ----------------------------------------------
-
-    with state_tab:
-
-        st.subheader("MemorySaver checkpoints")
-
-        st.code(
-            config["configurable"]["thread_id"],
-            language="text",
-        )
-
-        checkpoints = []
-
-        for snapshot in graph.get_state_history(
-            config
-        ):
-
-            values = snapshot.values
-
-            checkpoints.append({
-                "Step": (
-                    snapshot.metadata or {}
-                ).get("step"),
-                "Status": values.get("status"),
-                "Route": values.get("route"),
-                "Next nodes": ", ".join(
-                    snapshot.next
-                ),
-                "Messages": len(
-                    values.get("messages") or []
-                ),
-                "Evidence": len(
-                    values.get("evidence") or []
-                ),
-            })
-
-        if checkpoints:
-
-            st.dataframe(
-                pd.DataFrame(
-                    list(reversed(checkpoints))
-                ),
-                hide_index=True,
-                width="stretch",
-            )
-
-        st.caption(
-            "These are actual saved checkpoints, "
-            "showing partial state changes during execution."
-        )
-
-        with st.expander(
-            "Inspect final shared BankingState"
-        ):
-
-            st.json(
-                state.model_dump(mode="json")
-            )
+    if not st.session_state.get(f"project_demo_consent_{state.provider}", False):
+        st.caption("Select and consent to the original execution provider before resuming.")
+    if submitted:
+        try:
+            current = state.context.model_dump(mode="json")
+            changes = {k: v for k, v in values.items() if current[k] != v}
+            with st.spinner("Resuming the existing checkpoint…"):
+                resume_case(graph, config, answer=answer, context_updates=changes)
+                print_messages(get_case_state(graph, config).messages)
+            st.rerun()
+        except (ValueError, TypeError):
+            st.error("Provide a valid, non-sensitive clarification or update relevant facts.")
+        except Exception as exc:
+            st.error(f"Resume failed ({type(exc).__name__}). Inspect the current checkpoint before retrying.")
 
 
-# ==================================================
-# Main demonstration page
-# ==================================================
+def show_workflow(state):
+    st.subheader("Actual workflow and conditional decisions")
+    if state.trace:
+        st.dataframe([step.model_dump(mode="json") for step in state.trace],
+                     hide_index=True, width="stretch")
+    if state.triage:
+        st.write(f"**Intent:** `{state.triage.intent}` · **Triage route:** `{state.triage.route}` · **Mode:** `{state.assistance_mode}`")
+        st.caption(state.triage.reason)
+    if state.review:
+        st.write(f"**Reviewer:** `{state.review.decision}`")
+        st.caption(state.review.reason)
+    usage = summarize_usage(state.usage)
+    a, b, c = st.columns(3)
+    a.metric("API attempts", usage["attempts"])
+    b.metric("Reported tokens", f"{usage['known_total_tokens']:,}")
+    c.metric("API latency", f"{usage['api_latency_seconds']:.2f} s")
+    st.caption("Actual API latency excludes local processing. Provider-reported cost may be unavailable.")
+    with st.expander("API usage records"):
+        st.json(usage)
+        st.dataframe([r.model_dump(mode="json") for r in state.usage], hide_index=True, width="stretch")
+
+
+def show_tools(state):
+    st.subheader("Actual tool calls and vector retrieval")
+    requests = {}
+    results = []
+    for message in state.messages:
+        if isinstance(message, AIMessage):
+            for call in message.tool_calls:
+                requests[call["id"]] = call
+        elif isinstance(message, ToolMessage):
+            results.append(message)
+    if not results:
+        st.info("No local ToolMessage results were generated on this execution path.")
+    for n, result in enumerate(results, 1):
+        call = requests.get(result.tool_call_id)
+        name = result.name or (call or {}).get("name", "Tool")
+        with st.expander(f"{n}. {name} · actual request and result", expanded=n == 1):
+            st.caption(f"Tool-call ID: {result.tool_call_id}")
+            st.write("Matching AI request:", call is not None)
+            if call is not None:
+                st.json(call)
+            st.json(message_to_record(result))
+    st.caption("Structured-output schema requests are inspected separately in Messages & SOM; they are not local banking tools.")
+    if state.intent_examples:
+        st.markdown(f"**BANKING77 examples retrieved: {len(state.intent_examples)}**")
+        st.dataframe([item.model_dump(mode="json") for item in state.intent_examples], hide_index=True, width="stretch")
+    if state.evidence:
+        st.markdown(f"**Official passages retrieved: {len(state.evidence)}**")
+        st.caption("Authentic extracts are retrieval evidence, not independent legal verification.")
+        render_evidence(state.evidence)
+    if state.timeline is not None:
+        with st.expander("Conditional timeline tool result"):
+            render_timeline(state.timeline)
+
+
+def show_messages(state):
+    st.subheader("Actual LangChain messages and Pydantic outputs")
+    records = [message_to_record(message) for message in state.messages]
+    if records:
+        st.dataframe([{"#": n, "Type": r["type"],
+                       "Role": ("Tool request" if r.get("tool_calls") else
+                                "Tool result" if r["type"] == "ToolMessage" else "Message")}
+                      for n, r in enumerate(records, 1)], hide_index=True, width="stretch")
+        index = st.selectbox("Inspect a message", range(len(records)),
+                             format_func=lambda i: f"{i+1}. {records[i]['type']}",
+                             key=f"demo_message_{state.case_id}")
+        st.json(records[index])
+    else:
+        st.caption("No model messages recorded.")
+    st.markdown("**Validated structured outputs**")
+    for name, value in [("TriageResult", state.triage),
+                        ("GeneralAssistanceResult", state.general_assistance),
+                        ("InvestigationResult", state.investigation),
+                        ("ReviewResult", state.review)]:
+        if value is not None:
+            with st.expander(name, expanded=name == "TriageResult"):
+                st.json(value.model_dump(mode="json"))
+    st.caption("DomainScopeResult is also requested as a structured schema; inspect its actual AIMessage above. The domain result is not a separate persisted BankingState field.")
+
+
+def show_checkpoints(graph, config, state):
+    st.subheader("Shared Pydantic state and MemorySaver")
+    st.caption("Thread ID (unchanged during clarification and resume)")
+    st.code(config["configurable"]["thread_id"], language="text")
+    history = list(reversed(list(graph.get_state_history(config))))
+    rows = []
+    for snapshot in history:
+        values = snapshot.values
+        rows.append({
+            "Step": (snapshot.metadata or {}).get("step"),
+            "Status": values.get("status"),
+            "Route": values.get("route"),
+            "Next": ", ".join(snapshot.next),
+            "Messages": len(values.get("messages") or []),
+            "Evidence": len(values.get("evidence") or []),
+            "Clarifications": values.get("clarification_count", 0),
+        })
+    st.dataframe(rows, hide_index=True, width="stretch")
+    if history:
+        index = st.selectbox("Inspect actual checkpoint fields", range(len(history)),
+                             index=len(history)-1,
+                             format_func=lambda i: f"Step {rows[i]['Step']} · {rows[i]['Status']}",
+                             key=f"demo_checkpoint_{state.case_id}")
+        values = history[index].values
+        # The graph contains Pydantic objects and LangChain messages.
+        # Inspect selected fields without inventing intermediate values.
+        selected = {k: values.get(k) for k in ["case_id", "status", "route", "context", "confirmed_facts", "triage", "review", "clarification_count", "revision_count"] if k in values}
+        st.json(json.loads(json.dumps(selected, default=lambda obj: obj.model_dump(mode="json") if hasattr(obj, "model_dump") else str(obj))))
+    with st.expander("Inspect final shared state (messages shown separately)"):
+        st.json(state.model_dump(mode="json", exclude={"messages"}))
+
+
+def show_answer(state):
+    if state.final_report is None:
+        st.info("No final reviewed report yet. Inspect the trace or resume the pending clarification.")
+        return
+    render_chat_answer(state)
+    report = state.final_report
+    if report.status == "completed":
+        if report.timeline is not None:
+            with st.expander("Conditional timeline"):
+                render_timeline(report.timeline)
+        if report.dispute_draft is not None:
+            with st.expander("Dispute draft — not submitted"):
+                render_draft(report.dispute_draft)
+        with st.expander("Limitations and report download"):
+            for limitation in report.limitations:
+                st.text("• " + limitation)
+            st.caption(report.disclaimer)
+            st.download_button("Download case report", report.model_dump_json(indent=2),
+                               file_name=f"bankassist_{report.case_id}.json", mime="application/json")
+
 
 def render_project_demo():
-
-    pagehead(
-        "COE548 Final Project",
-        "Project demonstration",
-        "Multi-agent execution and measured performance.",
-    )
-
-    live, evaluation = st.tabs([
-        "Live demonstration",
-        "Evaluation results",
-    ])
-
-    with live:
-
-        render_live_demo()
-
-    with evaluation:
-
-        render_evaluation()
+    pagehead("COE548 · Technical demonstration", "System Demo", "Choose a fictional scenario, execute the real system, then inspect the technical evidence.")
+    name = st.selectbox("Test scenario", list(SCENARIOS), format_func=SCENARIOS.get, key="project_demo_selector")
+    case = scenario_case(name)
+    st.text(case.description)
+    if name in {"regulatory", "clarify"}:
+        c = case.context
+        st.caption(f"Fictional context: jurisdiction={c.jurisdiction} · purpose={c.account_purpose} · {c.payment_method} · {c.transaction_status} · {c.amount} {c.currency}")
+    providers = list(PROVIDER_LABELS)
+    preferred = st.session_state.get("bankassist_preferred_provider", DEFAULT_PROVIDER)
+    provider = st.selectbox("AI provider", providers, index=providers.index(preferred) if preferred in providers else 0,
+                            format_func=PROVIDER_LABELS.get, key="project_demo_provider")
+    consent = st.checkbox("I consent to sending only fictional, screened scenario information to this provider.", key=f"project_demo_consent_{provider}")
+    if st.button("Run workflow", type="primary", width="stretch", disabled=not consent and name != "privacy", key="project_demo_run"):
+        run_demo(name, case, provider)
+    if st.session_state.get("project_demo_scenario_used") != name:
+        st.caption("Run this selected scenario to inspect its own execution.")
+        return
+    if st.session_state.get("project_demo_blocked"):
+        st.success("Local privacy screening blocked the fictional input.")
+        st.write("No checkpoint created · No external API request · No retrieval")
+        st.caption("The local screen rejected the input before invoking start_case. No model workflow was executed.")
+        return
+    config = st.session_state.get("project_demo_config")
+    graph = st.session_state.get("project_demo_graph")
+    if config is None or graph is None:
+        return
+    state = get_case_state(graph, config)
+    st.divider()
+    a, b, c = st.columns(3)
+    a.metric("Status", state.status.replace("_", " ").title())
+    b.metric("Intent examples", len(state.intent_examples))
+    c.metric("Regulatory evidence", len(state.evidence))
+    st.caption(f"Actual provider: {PROVIDER_LABELS.get(state.provider, state.provider)} · Case ID: {state.case_id}")
+    if state.error_message:
+        st.error(state.error_message)
+    # One view at a time, rather than rendering several nested report tabs.
+    section = st.radio("Inspect execution", ["Final answer", "Workflow", "Tools & RAG", "Messages & SOM", "State & checkpoints"],
+                       horizontal=True, key=f"project_demo_view_{state.case_id}")
+    if section == "Workflow":
+        show_workflow(state)
+    elif section == "Tools & RAG":
+        show_tools(state)
+    elif section == "Messages & SOM":
+        show_messages(state)
+    elif section == "State & checkpoints":
+        show_checkpoints(graph, config, state)
+    else:
+        show_answer(state)
+    show_clarification(graph, config, state)
