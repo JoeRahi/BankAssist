@@ -131,7 +131,9 @@ def reset_workspace():
     st.session_state.bankassist_demo = False
     st.session_state.bankassist_form_version += 1
     st.session_state.bankassist_previous_cases = []
+    st.session_state.pop("bankassist_consent_provider", None)
 
+    st.session_state.pop("bankassist_fictional_conversation", None)
 
 def render_context_fields(context: CaseContext, prefix: str) -> dict:
     """Collect optional country and confirmed banking context."""
@@ -379,8 +381,9 @@ def render_new_case():
             )
 
         consent = st.checkbox(
-            "I consent to sending non-sensitive information "
-            "to the selected external AI provider.",
+            "I consent to sending non-sensitive questions "
+            "and relevant conversation context to the "
+            "selected external AI provider during this conversation.",
             key=prefix+"_consent_"+str(demo),
         )
 
@@ -452,6 +455,9 @@ def render_new_case():
         st.session_state.bankassist_config = config
         st.session_state.bankassist_demo = demo
         st.session_state.bankassist_preferred_provider = provider
+        st.session_state.bankassist_consent_provider = provider
+
+        st.session_state.bankassist_fictional_conversation = demo
 
         st.rerun()
 
@@ -811,6 +817,92 @@ def render_general_report(report):
         "Keep downloaded reports private."
     )
 
+def render_chat_answer(state):
+
+    report = state.final_report
+
+    if (
+        report is None
+        or report.status != "completed"
+        or report.review is None
+        or report.review.decision != "approve"
+    ):
+        return
+
+    with st.chat_message("assistant", avatar="🏦"):
+
+        st.markdown("**BankAssist**")
+
+        st.text(report.summary)
+
+        if report.general_assistance is not None:
+
+            actions = (
+                report.general_assistance.recommended_actions
+            )
+
+            if actions:
+
+                st.markdown("**Recommended next steps**")
+
+                for number, action in enumerate(actions, 1):
+                    st.text(f"{number}. {action}")
+
+        else:
+
+            if report.claims:
+
+                st.markdown("**Evidence-based findings**")
+
+                for claim in report.claims:
+
+                    st.text("• " + claim.text)
+
+                    st.caption(
+                        "Evidence: "
+                        + ", ".join(claim.evidence_ids)
+                    )
+
+            if report.recommended_actions:
+
+                st.markdown("**Recommended next steps**")
+
+                for action in report.recommended_actions:
+                    st.text("• " + action.text)
+
+        if report.assistance_mode in {"general", "practical"}:
+
+            st.caption(
+                "Source: AI-generated banking knowledge. "
+                "No regulatory evidence used."
+            )
+
+        else:
+
+            st.caption(
+                f"Source: AI analysis supported by "
+                f"{len(report.evidence)} official CFPB passages."
+            )
+
+        st.caption(
+            f"BANKING77 classification examples: "
+            f"{len(state.intent_examples)} · "
+            "Automated review approved"
+        )
+
+        if state.conversation_history:
+
+            st.caption(
+                f"Previous conversation turns supplied: "
+                f"{len(state.conversation_history)}"
+            )
+
+        st.caption(
+            "Automated review does not guarantee factual "
+            "or legal correctness."
+        )
+
+
 def render_conversation_history():
 
     previous_cases = st.session_state.get(
@@ -818,91 +910,34 @@ def render_conversation_history():
         [],
     )
 
-    if not previous_cases:
-        return
-
     graph = st.session_state.bankassist_graph
 
-    with st.expander(
-        f"Previous questions in this conversation "
-        f"({len(previous_cases)})",
-        expanded=False,
-    ):
+    for entry in previous_cases:
 
-        for number, entry in enumerate(
-            previous_cases,
-            start=1,
-        ):
+        previous = get_case_state(
+            graph,
+            entry["config"],
+        )
 
-            previous = get_case_state(
-                graph,
-                entry["config"],
-            )
+        if not previous.privacy_checked:
+            continue
 
-            report = previous.final_report
+        with st.chat_message("user"):
 
-            if (
-                report is None
-                or report.status != "completed"
-                or report.review is None
-                or report.review.decision != "approve"
-            ):
-                continue
+            st.text(previous.safe_description or "")
 
-            st.caption(
-                f"Question {number} · "
-                f"{readable(report.assistance_mode)}"
-            )
+        for clarification in previous.clarification_history:
 
-            if entry["demo"]:
+            with st.chat_message("assistant", avatar="🏦"):
 
-                st.caption("Fictional demonstration")
+                for question in clarification.questions:
+                    st.text(question)
 
             with st.chat_message("user"):
 
-                st.text(previous.safe_description or "")
+                st.text(clarification.answer)
 
-            with st.chat_message("assistant"):
-
-                st.text(report.summary)
-
-                if report.general_assistance is not None:
-
-                    for action in (
-                        report.general_assistance.recommended_actions
-                    ):
-
-                        st.text("• " + action)
-
-                else:
-
-                    for claim in report.claims:
-                        st.text("• " + claim.text)
-
-                st.caption(
-                    "AI-generated answer with automated review."
-                )
-
-                st.caption(
-                    f"Official passages in report: "
-                    f"{len(report.evidence)}"
-                )
-
-            st.download_button(
-                "Download previous report",
-                report.model_dump_json(indent=2),
-                file_name=f"bankassist_{report.case_id}.json",
-                mime="application/json",
-                key=f"previous_download_{report.case_id}",
-            )
-
-            st.divider()
-
-        st.caption(
-            "Previous reports remain unchanged. "
-            "Only recent approved turns are supplied "
-            "to the AI as context for follow-up requests."
-        )
+        render_chat_answer(previous)
 
 
 
