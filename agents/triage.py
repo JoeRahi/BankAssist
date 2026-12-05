@@ -831,6 +831,99 @@ def triage_node(
         )
 
     # ------------------------------------------------
+    # Domain screening before BANKING77 retrieval
+    # ------------------------------------------------
+
+    scope_payload = {
+        "description": payload["description"],
+        "clarifications": payload.get(
+            "clarifications", []
+        ),
+        "previous_turns": payload.get(
+            "previous_turns", []
+        ),
+    }
+
+    scope_messages = [
+
+        SystemMessage(
+            content=DOMAIN_SCOPE_PROMPT
+        ),
+
+        HumanMessage(
+            content=to_json(scope_payload)
+        ),
+    ]
+
+    scope_phase = run_structured_phase(
+        state=state,
+        messages=scope_messages,
+        schema=DomainScopeResult,
+        agent=AGENT_NAME,
+    )
+
+    messages.extend(scope_phase.messages)
+    usage.extend(scope_phase.usage)
+
+    if not scope_phase.success:
+
+        return fail(
+            scope_phase.error
+            or "The domain scope check failed."
+        )
+
+    if not isinstance(
+        scope_phase.value,
+        DomainScopeResult,
+    ):
+
+        return fail(
+            "The domain scope decision was invalid."
+        )
+
+    if scope_phase.value.scope == "out_of_domain":
+
+        decision = TriageResult(
+            intent="out_of_domain",
+            alternative_intents=[],
+            certainty="high",
+            summary=(
+                "The current request is outside "
+                "the banking assistance domain."
+            ),
+            missing_facts=[],
+            clarifying_questions=[],
+            assistance_mode="general",
+            route="refer",
+            reason=(
+                "No banking-related request was identified."
+            ),
+        )
+
+        return {
+            **clear_investigation(),
+            "triage": decision,
+            "assistance_mode": "general",
+            "intent_examples": [],
+            "clarification_questions": [],
+            "messages": messages,
+            "usage": [
+                *state.usage,
+                *usage,
+            ],
+            "route": "refer",
+            "status": "in_progress",
+            "error_message": None,
+            "trace": trace_step(
+                state,
+                AGENT_NAME,
+                "refer",
+            ),
+        }
+
+
+
+    # ------------------------------------------------
     # Step 2: Actual LLM tool-calling phase
     # ------------------------------------------------
 
