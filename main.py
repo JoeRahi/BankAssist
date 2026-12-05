@@ -556,6 +556,21 @@ def display_report(report):
     print(f"Status: {report.status}")
     print(f"Intent: {report.intent}")
 
+    mode_labels = {
+        "general": "General banking assistance",
+        "practical": "Practical banking assistance",
+        "regulatory": "Regulatory investigation",
+    }
+
+    print(
+        "Assistance mode: "
+        + mode_labels.get(
+            report.assistance_mode,
+            report.assistance_mode,
+        )
+    )
+
+
     print("\nSUMMARY")
 
     print(report.summary)
@@ -567,6 +582,41 @@ def display_report(report):
         for action in report.urgent_actions:
 
             print(f"- {action}")
+
+
+    if (
+        report.assistance_mode in {"general", "practical"}
+        and report.status == "completed"
+        and report.review is not None
+        and report.review.decision == "approve"
+        and report.general_assistance is not None
+    ):
+
+        print(
+            "\nAutomated review approved this answer. "
+            "It is not independently verified regulatory advice."
+        )
+
+        assistance = report.general_assistance
+
+        if assistance.recommended_actions:
+
+            print("\nRECOMMENDED NEXT STEPS")
+
+            for number, action in enumerate(
+                assistance.recommended_actions,
+                start=1,
+            ):
+
+                print(f"{number}. {action}")
+
+    elif report.status != "completed":
+
+        print(
+            "\nNo completed, approved banking answer "
+            "is available."
+        )
+
 
     if report.claims:
 
