@@ -135,11 +135,20 @@ def input_fingerprints() -> dict:
 def get_embedding_model():
     """Load the cached embedding model once per process."""
 
-    model = SentenceTransformer(
-        EMBEDDING_MODEL,
-        device=EMBEDDING_DEVICE,
-        local_files_only=True,
-    )
+        try:
+        # Use the local cache first (fast, works offline).
+        model = SentenceTransformer(
+            EMBEDDING_MODEL,
+            device=EMBEDDING_DEVICE,
+            local_files_only=True,
+        )
+    except OSError:
+        # Not cached yet (fresh install): download it once.
+        model = SentenceTransformer(
+            EMBEDDING_MODEL,
+            device=EMBEDDING_DEVICE,
+            local_files_only=False,
+        )
 
     if (
         model.get_embedding_dimension()
