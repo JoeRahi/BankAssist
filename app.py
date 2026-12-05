@@ -158,15 +158,7 @@ with st.sidebar:
     st.caption(PAGE_DESCRIPTIONS[page])
 
     st.divider()
-    st.caption("SERVICE COVERAGE")
 
-    st.markdown("**International assistance**")
-    st.caption("General banking knowledge and practical guidance.")
-
-    st.markdown("**US regulatory assistance**")
-    st.caption("Evidence-based guidance for supported consumer disputes.")
-
-    st.divider()
     st.caption("AI CONFIGURATION")
 
     provider = st.session_state.get(
@@ -174,26 +166,31 @@ with st.sidebar:
         DEFAULT_PROVIDER,
     )
 
-    st.markdown("**Selected AI provider**")
-    st.caption(PROVIDER_LABELS.get(provider, provider))
+    st.markdown("**Preferred AI provider**")
 
-    st.caption(f"University project · COE548 · v{APP_VERSION}")
+    st.caption(
+        PROVIDER_LABELS.get(provider, provider)
+    )
 
+    st.divider()
+
+    st.caption(
+        "Educational banking assistance. "
+        "Do not enter sensitive information."
+    )
+
+    st.caption(
+        f"COE548 Final Project · v{APP_VERSION}"
+    )
 
 if page == "Overview":
+
     render_home()
 
 elif page == "Banking assistant":
+
     render_workspace()
 
-elif page == "Knowledge center":
-    render_knowledge()
-
-elif page == "Banking insights":
-    render_analytics()
-
-elif page == "AI settings":
-    render_settings()
-
 elif page == "Project demo":
+
     render_project_demo()
