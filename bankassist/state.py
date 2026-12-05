@@ -87,6 +87,35 @@ class ClarificationRecord(BaseModel):
 # Actual workflow execution trace
 # ==================================================
 
+MAX_HISTORY_TURNS = 3
+
+
+class ConversationTurn(BaseModel):
+    """Context from a previous approved banking response."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    question: str = Field(
+        min_length=1,
+        max_length=4000,
+    )
+
+    answer_summary: str = Field(
+        min_length=1,
+        max_length=4000,
+    )
+
+    reviewed_points: list[str] = Field(
+        default_factory=list,
+        max_length=8,
+    )
+
+    clarifications: list[ClarificationRecord] = Field(
+        default_factory=list,
+        max_length=MAX_CLARIFICATIONS,
+    )
+
+
 class NodeTrace(BaseModel):
     """Record an actual graph node execution."""
 
