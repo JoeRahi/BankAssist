@@ -2,6 +2,10 @@ from types import SimpleNamespace
 
 import pytest
 
+import agents.triage as triage_agent
+
+from bankassist.messages import PhaseResult
+
 from langchain_core.messages import (
     SystemMessage,
     HumanMessage,
@@ -259,3 +263,147 @@ def test_unapproved_previous_case_is_rejected(previous_case):
         )
 
     assert graph.invocations == 0
+
+
+
+def test_unrelated_request_skips_retrieval(
+    previous_case,
+    monkeypatch,
+):
+
+    graph = ControlledGraph(previous_case)
+
+    _, result = start_followup(
+        graph,
+        get_thread_config(previous_case),
+        "What is AI?",
+    )
+
+    state = BankingState.model_validate(result)
+
+    state.privacy_checked = True
+    state.safe_description = "What is AI?"
+
+    def controlled_scope(**kwargs):
+
+        assert kwargs["schema"] is (
+            triage_agent.DomainScopeResult
+        )
+
+        assert "What is an IBAN?" in (
+            kwargs["messages"][1].content
+        )
+
+        return PhaseResult(
+            value=triage_agent.DomainScopeResult(
+                scope="out_of_domain"
+            )
+        )
+
+    def unexpected_retrieval(**kwargs):
+
+        pytest.fail(
+            "Unrelated requests must not retrieve "
+            "BANKING77 examples."
+        )
+
+    monkeypatch.setattr(
+        triage_agent,
+        "run_structured_phase",
+        controlled_scope,
+    )
+
+    monkeypatch.setattr(
+        triage_agent,
+        "run_tool_phase",
+        unexpected_retrieval,
+    )
+
+    update = triage_agent.triage_node(state)
+
+    assert update["route"] == "refer"
+
+    assert update["triage"].intent == "out_of_domain"
+
+    assert update["intent_examples"] == []
+
+
+def test_banking_request_reaches_retrieval(
+    previous_case,
+    monkeypatch,
+):
+
+    state = previous_case
+
+    calls = []
+
+    monkeypatch.setattr(
+        triage_agent,
+        "run_structured_phase",
+        lambda **kwargs: PhaseResult(
+            value=triage_agent.DomainScopeResult(
+                scope="banking"
+            )
+        ),
+    )
+
+    def controlled_retrieval(**kwargs):
+
+        calls.append("retrieval")
+
+        return PhaseResult(
+            error="Controlled retrieval stop."
+        )
+
+    monkeypatch.setattr(
+        triage_agent,
+        "run_tool_phase",
+        controlled_retrieval,
+    )
+
+    update = triage_agent.triage_node(state)
+
+    assert calls == ["retrieval"]
+
+    assert update["error_message"] == (
+        "Controlled retrieval stop."
+    )
+
+
+def test_scope_failure_stops_workflow(
+    previous_case,
+    monkeypatch,
+):
+
+    monkeypatch.setattr(
+        triage_agent,
+        "run_structured_phase",
+        lambda **kwargs: PhaseResult(
+            error="Controlled scope failure."
+        ),
+    )
+
+    def unexpected_retrieval(**kwargs):
+
+        pytest.fail(
+            "Retrieval must not run after a "
+            "failed domain scope check."
+        )
+
+    monkeypatch.setattr(
+        triage_agent,
+        "run_tool_phase",
+        unexpected_retrieval,
+    )
+
+    update = triage_agent.triage_node(
+        previous_case
+    )
+
+    assert update["status"] == "incomplete"
+
+    assert update["route"] == "incomplete"
+
+    assert update["error_message"] == (
+        "Controlled scope failure."
+    )

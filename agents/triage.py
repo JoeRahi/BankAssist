@@ -1038,6 +1038,10 @@ def triage_node(
     # Step 5: Deterministic validation and routing
     # ------------------------------------------------
 
+    # ------------------------------------------------
+    # Step 5: Deterministic validation and routing
+    # ------------------------------------------------
+
     try:
 
         decision = enforce_triage_policy(
@@ -1060,85 +1064,6 @@ def triage_node(
             "The triage routing decision failed validation."
         )
 
-    # Recheck domain-only referrals to avoid rejecting
-    # legitimate banking questions in mixed requests.
-
-    if (
-        decision.intent == "out_of_domain"
-        and decision.route == "refer"
-    ):
-
-        scope_messages = [
-
-            SystemMessage(
-                content=(
-                    TRIAGE_STRUCTURED_PROMPT
-                    + "\n\nFINAL DOMAIN RECHECK:\n"
-                    + "Examine every question in the case. "
-                    + "Determine whether there is a clear, "
-                    + "legitimate and safe banking question "
-                    + "that can be handled separately. "
-                    + "Ignore unrelated questions. "
-                    + "Do not invent a banking interpretation. "
-                    + "Keep the refer route if the request "
-                    + "is entirely unrelated, unsafe, or "
-                    + "does not contain a clearly identifiable "
-                    + "safe banking question."
-                )
-            ),
-
-            HumanMessage(
-                content=to_json({
-                    "case": payload,
-                    "allowed_categories": sorted(
-                        get_intent_categories()
-                    ),
-                    "supported_categories": sorted(
-                        SUPPORTED_INTENTS
-                    ),
-                    "maximum_clarifying_questions":
-                        MAX_CLARIFICATIONS,
-                })
-            ),
-        ]
-
-        scope_phase = run_structured_phase(
-            state=state,
-            messages=scope_messages,
-            schema=TriageResult,
-            agent=AGENT_NAME,
-        )
-
-        messages.extend(scope_phase.messages)
-        usage.extend(scope_phase.usage)
-
-        if scope_phase.success:
-
-            try:
-
-                candidate = enforce_triage_policy(
-                    state,
-                    scope_phase.value,
-                )
-
-                if (
-                    candidate.intent != "out_of_domain"
-                    and candidate.route != "refer"
-                    and candidate.certainty == "high"
-                ):
-
-                    for question in candidate.clarifying_questions:
-                        require_safe_text(question)
-
-                    decision = candidate
-
-            except (ValueError, TypeError):
-
-                # Preserve the original conservative referral
-                # when the second classification is invalid.
-                pass
-
-
     try:
 
         for question in decision.clarifying_questions:
@@ -1151,6 +1076,7 @@ def triage_node(
             "A clarification question failed privacy "
             "or safety validation."
         )
+
 
 
     route = decision.route
