@@ -46,7 +46,12 @@ def render_intent_search():
                  "Investigation supported": e["category"] in SUPPORTED_INTENTS}
                 for e in result["examples"]]
         st.dataframe(rows, hide_index=True, width="stretch")
-        st.caption("Smaller cosine distance means closer embedding similarity, not a probability or verified classification.")
+        st.caption(
+    "Training examples are authentic dataset records, "
+    "not facts about your personal transaction. "
+    "Smaller cosine distance indicates a closer semantic match. "
+    "It is not an AI confidence percentage."
+)
         st.link_button("Official BANKING77 dataset", "https://github.com/PolyAI-LDN/task-specific-datasets/tree/master/banking_data")
     with st.expander("Browse the 77 categories"):
         labels = get_intent_categories()
@@ -84,31 +89,200 @@ def render_regulatory_search():
 
 
 def render_knowledge():
-    pagehead("Knowledge center", "Banking knowledge", "Explore authentic datasets and official regulatory evidence.")
-    st.caption("Local embeddings and ChromaDB · No external LLM requests")
+
+    pagehead(
+        "Explore our sources",
+        "Banking Library",
+        "Understand the real information behind BankAssist.",
+    )
+
+    st.markdown(
+        """
+        <div class="bank-overview">
+            <strong>What is the Banking Library?</strong>
+            <p>
+                Explore the datasets and official references
+                used by BankAssist. This page searches existing
+                information instead of generating a personalized
+                banking answer.
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.caption(
+        "Searches run locally without sending a request "
+        "to an external LLM provider."
+    )
+
     try:
+
         validate_index()
+
         train = get_collection(INTENT_COLLECTION).count()
         regs = get_collection(REGULATION_COLLECTION).count()
         test = len(load_table(TEST_FILE))
-        for col, label, value in zip(st.columns(3), ["Indexed training examples", "Indexed regulatory passages", "Original test examples"], [train, regs, test]):
-            col.metric(label, f"{value:,}")
-        st.caption(f"Embedding model: {EMBEDDING_MODEL}. Test examples are reserved for evaluation, not retrieval.")
+
+        a, b, c = st.columns(3)
+
+        with a, st.container(border=True):
+
+            st.metric("Banking question examples", f"{train:,}")
+
+            st.caption(
+                "Training examples used to identify "
+                "banking questions and transaction problems."
+            )
+
+        with b, st.container(border=True):
+
+            st.metric("Official reference passages", f"{regs:,}")
+
+            st.caption(
+                "Extracts from official US consumer "
+                "banking regulatory and guidance sources."
+            )
+
+        with c, st.container(border=True):
+
+            st.metric("Original evaluation examples", f"{test:,}")
+
+            st.caption(
+                "Original BANKING77 test records. "
+                "These are not included in the search index."
+            )
+
     except Exception:
-        st.error("Knowledge base is unavailable or failed index validation. Run the data preparation and index build steps before searching.")
+
+        st.error(
+            "The local knowledge base is unavailable. "
+            "Complete the data preparation and index build "
+            "steps before searching."
+        )
+
         return
-    intents, regulations, inventory = st.tabs(["Banking intent search", "Regulatory search", "Data inventory"])
+
+    with st.expander("How does BankAssist use this information?"):
+
+        st.markdown(
+            "**BANKING77 — understanding your request**"
+        )
+
+        st.write(
+            "The Triage Agent retrieves examples of similar "
+            "banking questions to help classify the user's issue."
+        )
+
+        st.markdown(
+            "**CFPB references — investigating supported disputes**"
+        )
+
+        st.write(
+            "The Investigator Agent retrieves relevant official "
+            "US regulatory passages when a case qualifies "
+            "for regulatory investigation."
+        )
+
+        st.markdown("**Semantic search**")
+
+        st.write(
+            "Text is represented as numerical embeddings "
+            "and searched using a local vector database. "
+            "Similar meanings can be retrieved even when "
+            "the exact words are different."
+        )
+
+        st.caption(f"Embedding model: {EMBEDDING_MODEL}")
+
+        st.caption(
+            "Vector database: ChromaDB. "
+            "Similarity does not establish factual correctness "
+            "or regulatory applicability."
+        )
+
+    intents, regulations, inventory = st.tabs([
+        "Search banking examples",
+        "Search official US references",
+        "Dataset information",
+    ])
+
     with intents:
+
+        st.subheader("Find similar banking questions")
+
+        st.write(
+            "Enter a banking question to see authentic "
+            "training examples with related meanings."
+        )
+
         render_intent_search()
+
     with regulations:
+
+        st.subheader("Explore official regulatory references")
+
+        st.write(
+            "Search passages from the Consumer Financial "
+            "Protection Bureau (CFPB). These sources concern "
+            "US consumer banking, not worldwide regulations."
+        )
+
         render_regulatory_search()
+
     with inventory:
-        st.subheader("Original BANKING77 splits")
-        for label, path in [("Training", TRAIN_FILE), ("Test", TEST_FILE)]:
+
+        st.subheader("BANKING77 dataset")
+
+        st.write(
+            "A public research dataset containing banking "
+            "customer-service questions and intent labels."
+        )
+
+        for label, path in [
+            ("Training", TRAIN_FILE),
+            ("Test", TEST_FILE),
+        ]:
+
             frame = load_table(path)
+
             st.write(f"{label}: {len(frame):,} rows")
+
             with st.expander(f"Preview {label.lower()} data"):
-                st.dataframe(frame.head(25), width="stretch", hide_index=True)
-        st.caption("Original test counts include records overlapping training; evaluation must exclude leakage. Preview rows are not scored here.")
-        st.link_button("BANKING77 paper", "https://arxiv.org/abs/2003.04807")
-        st.link_button("CFPB regulations", "https://www.consumerfinance.gov/rules-policy/regulations/")
+
+                st.dataframe(
+                    frame.head(25),
+                    width="stretch",
+                    hide_index=True,
+                )
+
+        st.caption(
+            "The original test split contains some overlap "
+            "with training. Evaluation must exclude that "
+            "overlap to reduce data leakage."
+        )
+
+        st.link_button(
+            "Read the BANKING77 research paper",
+            "https://arxiv.org/abs/2003.04807",
+        )
+
+        st.divider()
+
+        st.subheader("Official regulatory sources")
+
+        st.dataframe(
+            load_table(SOURCES_FILE),
+            hide_index=True,
+            width="stretch",
+        )
+
+        st.link_button(
+            "Explore official CFPB regulations",
+            "https://www.consumerfinance.gov/rules-policy/regulations/",
+        )
+
+    st.caption(
+        "For a personalized answer, use Ask BankAssist "
+        "from the navigation menu."
+    )
