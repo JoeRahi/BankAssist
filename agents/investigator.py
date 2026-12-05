@@ -457,6 +457,16 @@ practical:
 REQUIREMENTS:
 
 - Answer the customer's actual banking question.
+- If the request includes banking and unrelated questions,
+  answer only the banking portion.
+- Briefly explain that unrelated questions are outside
+  BankAssist's scope.
+- Do not ask the customer to choose an unrelated question.
+- Do not request information already confirmed in the case.
+- Do not present contacting the merchant as a mandatory
+  prerequisite for contacting the bank.
+- Acknowledge that applicable regulations may affect
+  bank procedures and available remedies.
 - Use clear, professional and accessible language.
 - Use confirmed context when available.
 - Distinguish reported facts from possible explanations.
