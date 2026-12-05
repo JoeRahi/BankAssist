@@ -115,7 +115,7 @@ def reset_workspace():
     st.session_state.bankassist_config = None
     st.session_state.bankassist_demo = False
     st.session_state.bankassist_form_version += 1
-
+    st.session_state.bankassist_previous_cases = []
 
 def render_context_fields(context: CaseContext, prefix: str) -> dict:
     """Collect optional country and confirmed banking context."""
