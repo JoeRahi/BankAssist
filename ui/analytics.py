@@ -30,7 +30,29 @@ def chart_counts(frame, field, color, limit=8):
 
 
 def render_analytics():
-    pagehead("Banking insights", "Consumer complaint analytics", "Explore actual public CFPB complaint records, not simulated customer activity.")
+    pagehead(
+        "Public banking statistics",
+        "Complaint Analytics",
+        "Explore real consumer banking complaints and "
+        "understand reported issues and response trends.",
+    )
+
+    st.markdown(
+        """
+        <div class="bank-overview">
+            <strong>What can you learn here?</strong>
+            <p>
+                Explore which banking issues consumers report,
+                how complaint volumes change over time,
+                and how financial companies respond.
+                Use the filters to focus on a particular
+                banking product or month.
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
     try:
         path = PROCESSED_COMPLAINTS_FILE
         data = load_complaints(str(path), path.stat().st_mtime_ns)
@@ -45,7 +67,44 @@ def render_analytics():
     except (OSError, ValueError, KeyError):
         st.error("Prepared complaint data is unavailable. Run scripts/inspect_data.py and the complaint preparation step.")
         return
-    band(f"Prepared public subset: {len(data):,} records. This is not the entire CFPB database.", "gray")
+        band(
+        f"Dataset: {len(data):,} public complaint records "
+        f"across {len(products)} banking product groups.",
+        "gray",
+    )
+
+    st.caption(
+        f"Source: US Consumer Financial Protection Bureau. "
+        f"Prepared data period: "
+        f"{dated.min():%B %Y} to {dated.max():%B %Y}."
+    )
+
+    with st.expander("About this dataset"):
+
+        st.write(
+            "This dashboard uses a prepared subset of the "
+            "public CFPB Consumer Complaint Database."
+        )
+
+        st.write(
+            "Complaint records describe issues reported "
+            "by consumers. They do not independently establish "
+            "that a financial institution committed an error."
+        )
+
+        st.write(
+            "The dashboard contains descriptive statistics "
+            "calculated directly from the dataset. "
+            "It does not use generated complaint records."
+        )
+
+    st.subheader("Filter complaint records")
+
+    st.caption(
+        "Changing the filters updates the statistics "
+        "and charts below."
+    )
+
     left, right = st.columns([2, 1])
     with left:
         selected = st.multiselect("Banking product", products, default=products)
@@ -66,8 +125,16 @@ def render_analytics():
     b.metric("Timely response (reported)", f"{rate:.2f}%" if rate is not None else "Unknown")
     c.metric("Companies listed", f'{filtered["Company"].nunique():,}')
     st.caption(f"Timely-response denominator: {known.sum():,} records with Yes/No values; {len(filtered)-known.sum():,} unknown. Timely does not mean resolved in the consumer's favor.")
-    overview, issues, records = st.tabs(["Trends and responses", "Issues and products", "Data preview"])
+    overview, issues, records = st.tabs([
+        "Complaint trends and responses",
+        "Common banking problems",
+        "Explore the data",
+    ])
     with overview:
+        st.write(
+            "See when complaints were received and how "
+            "companies reported responding to consumers."
+        ) 
         left,right = st.columns(2)
         with left:
             st.markdown("**Monthly complaint receipts**")
@@ -82,6 +149,12 @@ def render_analytics():
             chart_counts(filtered, "Company response to consumer", "#5145A6")
         st.caption("Month counts are preserved as recorded. Unusual volumes do not by themselves establish their cause.")
     with issues:
+        st.write(
+            "Compare the most frequently reported banking "
+            "issues within the selected records. "
+            "Higher complaint volume does not necessarily "
+            "mean a product is less reliable."
+        )
         left,right = st.columns(2)
         with left:
             st.markdown("**Most frequent reported issues (top 8)**")
@@ -90,6 +163,10 @@ def render_analytics():
             st.markdown("**Banking products**")
             chart_counts(filtered, "Product", "#087F75")
     with records:
+        st.write(
+            "Inspect a sample of the actual public records "
+            "behind these statistics."
+        )
         st.dataframe(filtered.head(100), hide_index=True, width="stretch")
         st.caption("First 100 matching public records. Complaint allegations are not independently verified findings.")
         st.download_button("Download filtered issue counts", counts(filtered, "Issue").to_csv(index=False), file_name="cfpb_filtered_issue_counts.csv", mime="text/csv")
