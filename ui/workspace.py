@@ -821,6 +821,35 @@ def render_chat_answer(state):
 
     report = state.final_report
 
+    if report is not None and report.status == "referred":
+
+        with st.chat_message("assistant", avatar="🏦"):
+
+            st.markdown("**BankAssist**")
+
+            st.write(
+                "I specialize in banking assistance. "
+                "I cannot help with this particular request, "
+                "but you can continue asking banking questions."
+            )
+
+        return
+
+    if report is not None and report.status == "incomplete":
+
+        with st.chat_message("assistant", avatar="🏦"):
+
+            st.markdown("**BankAssist**")
+
+            st.write(
+                "I could not complete this answer. "
+                "You can rephrase your question or "
+                "continue your banking conversation."
+            )
+
+        return
+
+
     if (
         report is None
         or report.status != "completed"
