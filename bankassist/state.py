@@ -167,9 +167,15 @@ class BankingState(BaseModel):
 
     context: CaseContext
 
+    conversation_history: list[ConversationTurn] = Field(
+        default_factory=list,
+        max_length=MAX_HISTORY_TURNS,
+    )
+
     confirmed_facts: list[FactRecord] = Field(
         default_factory=list
     )
+
 
     # ------------------------------------------------
     # Privacy and safety
