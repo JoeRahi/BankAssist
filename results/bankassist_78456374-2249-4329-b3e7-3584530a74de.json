@@ -1,0 +1,145 @@
+{
+  "case_id": "78456374-2249-4329-b3e7-3584530a74de",
+  "provider": "gemini",
+  "status": "completed",
+  "assistance_mode": "practical",
+  "general_assistance": {
+    "answer": "When your credit card is stolen, it is important to act quickly to secure your account and prevent unauthorized transactions. You should contact your bank or card issuer immediately to report the theft and request that the card be blocked or cancelled. Applicable banking regulations, bank policies, and available remedies may vary depending on your country, jurisdiction, and the specific terms of your account agreement.",
+    "recommended_actions": [
+      "Contact your bank's emergency customer service hotline immediately to report the stolen card.",
+      "Request that the card be permanently blocked and a replacement card issued.",
+      "Review your recent account statements and transaction history for any unauthorized activity.",
+      "Check if your banking mobile app offers a temporary card freeze feature while you wait to contact support."
+    ],
+    "missing_facts": [
+      "Whether the bank has already been notified",
+      "Whether any unauthorized transactions have appeared on the account"
+    ],
+    "limitations": [
+      "Specific bank procedures, card replacement fees, and liability policies depend on your card issuer and local banking regulations.",
+      "This guidance does not determine legal rights or guarantee reimbursement.",
+      "This answer provides general banking information and is not a verified regulatory investigation.",
+      "Exact procedures, fees and available remedies may depend on the financial institution and applicable jurisdiction."
+    ]
+  },
+  "intent": "lost_or_stolen_card",
+  "summary": "When your credit card is stolen, it is important to act quickly to secure your account and prevent unauthorized transactions. You should contact your bank or card issuer immediately to report the theft and request that the card be blocked or cancelled. Applicable banking regulations, bank policies, and available remedies may vary depending on your country, jurisdiction, and the specific terms of your account agreement.",
+  "context": {
+    "country_code": null,
+    "jurisdiction": "UNKNOWN",
+    "account_purpose": "unknown",
+    "payment_method": "unknown",
+    "transaction_status": "unknown",
+    "authorized": null,
+    "amount": null,
+    "currency": null,
+    "transaction_on": null,
+    "discovered_on": null,
+    "first_statement_sent_on": null,
+    "ordinary_statement_rule_confirmed": null,
+    "notice_received_on": null,
+    "bank_contacted": null,
+    "card_lost_or_stolen": null,
+    "card_still_in_possession": null,
+    "transfer_received": null,
+    "transfer_expected_on": null,
+    "transfer_received_on": null
+  },
+  "confirmed_facts": [],
+  "urgent_actions": [
+    "Contact your financial institution promptly through its official app, website or a verified telephone number.",
+    "Review recent transactions for additional unrecognized activity and keep a record of relevant communications.",
+    "If available, lock the affected card using the institution's official app and ask whether replacement is appropriate."
+  ],
+  "claims": [],
+  "recommended_actions": [],
+  "evidence": [],
+  "timeline": null,
+  "review": {
+    "decision": "approve",
+    "reason": "The proposed answer directly addresses the customer's urgent question about a stolen credit card with practical, safe, and accurate advice (immediate contact with the bank, blocking the card, checking statements). It correctly includes standard disclaimers about variations in bank policies and jurisdictions without making unsupported guarantees or legal conclusions.",
+    "issues": [],
+    "unsupported_claims": [],
+    "clarifying_questions": []
+  },
+  "dispute_draft": null,
+  "missing_facts": [
+    "Whether the bank has already been notified",
+    "Whether any unauthorized transactions have appeared on the account"
+  ],
+  "limitations": [
+    "Automated LLM review does not guarantee factual or legal correctness.",
+    "Specific bank procedures, card replacement fees, and liability policies depend on your card issuer and local banking regulations.",
+    "This guidance does not determine legal rights or guarantee reimbursement.",
+    "This answer provides general banking information and is not a verified regulatory investigation.",
+    "Exact procedures, fees and available remedies may depend on the financial institution and applicable jurisdiction.",
+    "General banking assistance is not supported by a verified regulatory evidence investigation."
+  ],
+  "usage": [
+    {
+      "provider": "gemini",
+      "requested_model": "gemini-3.5-flash-lite",
+      "reported_model": "gemini-3.5-flash-lite",
+      "agent": "triage",
+      "operation": "tool_calling",
+      "attempt": 1,
+      "status": "success",
+      "input_tokens": 577,
+      "output_tokens": 29,
+      "total_tokens": 606,
+      "reported_cost": null,
+      "latency_seconds": 1.3889,
+      "error_type": null,
+      "timestamp_utc": "2026-12-05T12:31:09.856892Z"
+    },
+    {
+      "provider": "gemini",
+      "requested_model": "gemini-3.5-flash-lite",
+      "reported_model": "gemini-3.5-flash-lite",
+      "agent": "triage",
+      "operation": "structured_output",
+      "attempt": 2,
+      "status": "success",
+      "input_tokens": 2957,
+      "output_tokens": 133,
+      "total_tokens": 3090,
+      "reported_cost": null,
+      "latency_seconds": 1.5071,
+      "error_type": null,
+      "timestamp_utc": "2026-12-05T12:31:14.431085Z"
+    },
+    {
+      "provider": "gemini",
+      "requested_model": "gemini-3.5-flash-lite",
+      "reported_model": "gemini-3.5-flash-lite",
+      "agent": "investigator",
+      "operation": "structured_output",
+      "attempt": 3,
+      "status": "success",
+      "input_tokens": 1190,
+      "output_tokens": 249,
+      "total_tokens": 1439,
+      "reported_cost": null,
+      "latency_seconds": 1.6986,
+      "error_type": null,
+      "timestamp_utc": "2026-12-05T12:31:16.148385Z"
+    },
+    {
+      "provider": "gemini",
+      "requested_model": "gemini-3.5-flash-lite",
+      "reported_model": "gemini-3.5-flash-lite",
+      "agent": "reviewer",
+      "operation": "structured_output",
+      "attempt": 4,
+      "status": "success",
+      "input_tokens": 1462,
+      "output_tokens": 95,
+      "total_tokens": 1557,
+      "reported_cost": null,
+      "latency_seconds": 4.3191,
+      "error_type": null,
+      "timestamp_utc": "2026-12-05T12:31:20.496411Z"
+    }
+  ],
+  "disclaimer": "BankAssist provides international general banking information and specialized US consumer banking regulatory assistance within its supported scope. It does not provide professional legal or financial advice, verify transactions, determine liability, guarantee reimbursement or submit disputes. General assistance is not independently verified regulatory guidance. Contact your financial institution through its official secure channels when appropriate."
+}
