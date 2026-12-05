@@ -17,7 +17,6 @@ data/banking77/*.pdf
 data/banking77/verification/
 
 # Original downloaded data
-data/references/original/
 data/complaints/raw/
 
 # Generated vector database

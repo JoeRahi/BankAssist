@@ -3,4 +3,5 @@ data/banking77/*.csv -text
 data/banking77/categories.json -text
 data/references/chunks.jsonl -text
 data/references/extracted/*.txt -text
+data/references/original/*.html -text
 data/complaints/processed.csv -text

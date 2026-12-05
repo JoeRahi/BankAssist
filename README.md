@@ -97,12 +97,14 @@ The prepared datasets are included in the repository. Keep their original paths:
 data/banking77/train.csv
 data/banking77/test.csv
 data/banking77/categories.json
+data/references/original/
 data/references/chunks.jsonl
 data/references/sources.csv
 data/references/extracted/
 data/manifests/reference_preparation.json
 data/complaints/processed.csv
 ```
+The original CFPB reference documents and their prepared extracts are included because the vector index builder verifies source-file integrity before creating the index. No additional regulatory document downloads are required.
 
 No path changes are needed if this folder structure is preserved. If you relocate the datasets, review the path constants in `bankassist/config.py`.
 
