@@ -213,6 +213,18 @@ CLASSIFICATION:
 
 DOMAIN SCOPE AND MULTIPLE QUESTIONS:
 
+
+The current request determines the banking domain.
+Previous conversation turns may resolve references,
+but must never transform an unrelated request into
+a banking question.
+
+Retrieved BANKING77 examples do not establish that
+the current question belongs to banking.
+
+Do not invent a banking interpretation for a general
+technology, weather, arithmetic or translation question.
+
 Evaluate every question in the user's request before
 deciding whether it is within the banking domain.
 
