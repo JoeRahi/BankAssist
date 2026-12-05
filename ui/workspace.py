@@ -446,43 +446,124 @@ def render_new_case():
         )
 
 
-
-
 def render_clarification(state):
-    graph, config = st.session_state.bankassist_graph, st.session_state.bankassist_config
+
+    graph = st.session_state.bankassist_graph
+    config = st.session_state.bankassist_config
+
     questions = get_pending_questions(graph, config)
-    band(f"More information is needed · clarification round {state.clarification_count + 1}", "amber")
-    prefix = f"ba_clarify_{state.case_id}_{state.clarification_count}"
+
+    band(
+        "BankAssist needs a little more information.",
+        "amber",
+    )
+
+    prefix = (
+        f"ba_clarify_{state.case_id}_"
+        f"{state.clarification_count}"
+    )
+
     with st.form(prefix+"_form"):
-        left, right = st.columns(2, gap="medium")
-        with left:
-            panelhead("01", "Questions from BankAssist", "You can say that an optional detail is unknown.", "#FFF1DA", "#8A540B")
-            for n, question in enumerate(questions, 1):
+
+        st.subheader("Help us understand your request")
+
+        st.caption(
+            f"Clarification round "
+            f"{state.clarification_count + 1}"
+        )
+
+        for n, question in enumerate(questions, 1):
+
+            with st.container(border=True):
+
                 st.text(f"{n}. {question}")
-            answer = st.text_area("Additional response (optional if you update fields)", max_chars=4000,
-                                 height=100, placeholder="Non-sensitive details only.", key=prefix+"_answer")
-        with right:
-            panelhead("02", "Confirm your account context", "Use these controls to update confirmed facts.", "#E7EFFB", "#234C82")
-            values = render_context_fields(state.context, prefix)
-        st.caption("Free text informs the agents; only explicit field updates become confirmed structured facts.")
+
+        answer = st.text_area(
+            "Your response",
+            max_chars=4000,
+            height=120,
+            placeholder="Enter your answer here...",
+            key=prefix+"_answer",
+        )
+
+        st.caption(
+            "Do not enter sensitive account or "
+            "personal information."
+        )
+
+        with st.expander(
+            "Update additional banking details (optional)",
+            expanded=False,
+        ):
+
+            st.caption(
+                "Update these details only if they "
+                "are relevant to the question above."
+            )
+
+            values = render_context_fields(
+                state.context,
+                prefix,
+            )
+
+        st.caption(
+            "You can answer in your own words or "
+            "update the relevant banking details."
+        )
+
         submitted = st.form_submit_button(
-    "Continue banking assistance →",
-    type="primary",
-    width="stretch",
-)
+            "Continue banking assistance →",
+            type="primary",
+            width="stretch",
+        )
+
     if not submitted:
         return
+
     try:
-        updated = CaseContext.model_validate(values).model_dump(mode="json")
-        current = state.context.model_dump(mode="json")
-        changes = {k: v for k, v in updated.items() if v != current[k]}
-        with st.spinner("Resuming the same banking case…"):
-            resume_case(graph, config, answer=answer, context_updates=changes)
+
+        updated = CaseContext.model_validate(
+            values
+        ).model_dump(mode="json")
+
+        current = state.context.model_dump(
+            mode="json"
+        )
+
+        changes = {
+            k: v
+            for k, v in updated.items()
+            if v != current[k]
+        }
+
+        with st.spinner(
+            "Continuing your banking request…"
+        ):
+
+            resume_case(
+                graph,
+                config,
+                answer=answer,
+                context_updates=changes,
+            )
+
         st.rerun()
+
     except (ValueError, TypeError):
-        st.error("Please supply a valid non-sensitive answer or update the relevant fields.")
+
+        st.error(
+            "Please provide a valid non-sensitive "
+            "answer or update the relevant fields."
+        )
+
     except Exception:
-        st.error("The case could not be resumed. No new approved result is available.")
+
+        st.error(
+            "The case could not be resumed. "
+            "No new approved result is available."
+        )
+
+
 
 
 def render_usage(records):
