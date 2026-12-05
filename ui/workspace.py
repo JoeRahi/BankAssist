@@ -167,8 +167,13 @@ def render_context_fields(context: CaseContext, prefix: str) -> dict:
     }
 
 
-    with st.expander("Optional transaction details", expanded=False):
+    with st.container():
+        st.divider()
+        st.markdown("**Further transaction information**")
+        st.caption("Leave these fields empty unless relevant.")
+        
         a, b = st.columns(2)
+        
         with a:
             amount = st.text_input("Disputed amount", value=str(context.amount) if context.amount is not None else "", max_chars=24, key=prefix+"_amount")
             values["amount"] = amount.strip() or None
@@ -200,18 +205,21 @@ def render_new_case():
     )
 
     pagehead(
-        "New request",
-        "How can we help you?",
-        "Ask a banking question or describe a transaction issue. "
-        "Additional account information is optional.",
+        "Banking support",
+        "Ask BankAssist",
+        "Ask a banking question or describe a problem. "
+        "We automatically select the appropriate assistance.",
     )
 
     mode = st.radio(
-        "Request type",
+        "What would you like to do?",
         ["Banking assistance", "Controlled demonstration"],
+        format_func=lambda value: {
+            "Banking assistance": "Ask a banking question",
+            "Controlled demonstration": "Run a fictional demonstration",
+        }[value],
         horizontal=True,
         key=f"ba_mode_{version}",
-        label_visibility="collapsed",
     )
 
     demo = mode == "Controlled demonstration"
@@ -226,98 +234,78 @@ def render_new_case():
 
     with st.form(f"ba_form_{version}_{demo}"):
 
-        left, right = st.columns(
-            [1, 1],
-            gap="medium",
-        )
+        if demo:
 
-        with left:
+            demo_case = create_demo_case()
+            c = demo_case.context
 
-            panelhead(
-                "01",
+            band(
+                "University project demonstration — "
+                "not a real customer record.",
+                "indigo",
+            )
+
+            st.subheader("Sample debit card dispute")
+
+            st.write(demo_case.description)
+
+            a, b, d = st.columns(3)
+
+            a.metric("Country", "United States")
+
+            b.metric(
+                "Disputed amount",
+                f"{c.amount} {c.currency}",
+            )
+
+            d.metric(
+                "Payment method",
+                readable(c.payment_method),
+            )
+
+            st.caption(
+                "This fictional case demonstrates official "
+                "regulatory retrieval, automated review, "
+                "timeline assessment and dispute drafting."
+            )
+
+            with st.expander("View sample case information"):
+                st.json(c.model_dump(mode="json"))
+
+        else:
+
+            st.subheader("What can we help you with?")
+
+            description = st.text_area(
                 "Your banking question",
-                "Ask a question or describe a banking problem.",
+                value=starter.get("description", ""),
+                height=150,
+                max_chars=4000,
+                placeholder="Type your question here...",
+                key=prefix+"_description",
+                label_visibility="collapsed",
             )
 
-            if demo:
-
-                demo_case = create_demo_case()
-
-                band(
-                    "Controlled demonstration — "
-                    "not a real customer record.",
-                    "indigo",
-                )
-
-                st.write(demo_case.description)
-
-            else:
-
-                description = st.text_area(
-                    "How can BankAssist help?",
-                    value=starter.get("description", ""),
-                    height=180,
-                    max_chars=4000,
-                    placeholder=(
-                        "Examples:\n"
-                        "What is an IBAN?\n"
-                        "Why is my bank transfer pending?\n"
-                        "My debit card was charged twice."
-                    ),
-                    key=prefix+"_description",
-                )
-
-                st.caption(
-                    "General banking questions do not "
-                    "require transaction information."
-                )
-
-            provider = st.selectbox(
-                "AI provider",
-                AVAILABLE_PROVIDERS,
-                index=AVAILABLE_PROVIDERS.index(default),
-                format_func=lambda v: PROVIDER_LABELS[v],
-                key=prefix+"_provider_"+str(demo),
+            st.caption(
+                "Examples: What is an IBAN? · "
+                "Why is my transfer pending? · "
+                "My card was charged twice."
             )
 
-        with right:
-
-            panelhead(
-                "02",
-                "Optional account context",
-                "Provide relevant details if you know them.",
-                "#E7EFFB",
-                "#234C82",
+            st.caption(
+                "You can ask a general question without "
+                "providing any account or transaction details."
             )
 
-            if demo:
-
-                c = demo_case.context
-
-                st.write(
-                    f"United States · "
-                    f"{readable(c.account_purpose)} account"
-                )
+            with st.expander(
+                "Additional banking details (optional)",
+                expanded=False,
+            ):
 
                 st.write(
-                    f"{readable(c.payment_method)} · "
-                    f"{readable(c.transaction_status)}"
+                    "Complete these fields only if they are "
+                    "relevant to your banking problem."
                 )
-
-                st.write(
-                    f"Reported amount: {c.amount} {c.currency}"
-                )
-
-                st.write(
-                    f"Transaction date: {c.transaction_on}"
-                )
-
-                st.caption(
-                    "Other facts remain unknown unless "
-                    "stated in the fixture."
-                )
-
-            else:
 
                 context_values = render_context_fields(
                     CaseContext(
@@ -328,43 +316,57 @@ def render_new_case():
                     prefix,
                 )
 
-                st.caption(
-                    "BankAssist will request additional "
-                    "information only when necessary."
-                )
+        st.divider()
+
+        st.caption(
+            "Preferred AI provider: "
+            + PROVIDER_LABELS.get(default, default)
+            + " · Manage your preference in AI Settings."
+        )
+
+        with st.expander("Change AI provider for this request"):
+
+            provider = st.selectbox(
+                "AI provider",
+                AVAILABLE_PROVIDERS,
+                index=AVAILABLE_PROVIDERS.index(default),
+                format_func=lambda v: PROVIDER_LABELS[v],
+                key=prefix+"_provider_"+str(demo),
+            )
 
         st.divider()
 
-        panelhead(
-            "03",
-            "Privacy & consent",
-            "Do not enter sensitive account or personal information.",
-            "#EEEBFA",
-            "#5145A6",
+        st.markdown("**Privacy and consent**")
+
+        band(
+            "Never enter account numbers, card numbers, "
+            "passwords, PINs or sensitive personal information.",
+            "amber",
         )
 
-        with st.expander("Read privacy and service information"):
+        with st.expander("How your information is handled"):
 
             st.write(PRIVACY_NOTICE)
 
             st.caption(
-                "International general banking assistance "
-                "and specialized US consumer regulatory "
-                "investigations. No account access "
-                "or dispute submission."
+                "BankAssist provides international banking "
+                "guidance and specialized US regulatory assistance. "
+                "It does not access your bank account or submit disputes."
             )
 
         consent = st.checkbox(
-            "I agree to send non-sensitive case information "
+            "I consent to sending non-sensitive information "
             "to the selected external AI provider.",
             key=prefix+"_consent_"+str(demo),
         )
 
         submitted = st.form_submit_button(
-            "Get banking assistance →",
+            "Run controlled demonstration"
+            if demo else "Get banking assistance →",
             type="primary",
             width="stretch",
         )
+
 
     if not submitted:
         return
@@ -714,6 +716,76 @@ def render_report(state):
         st.warning("No final report is available.")
         return
 
+    # Do not display investigation tabs for unfinished cases.
+    if report.status != "completed":
+
+        if report.status == "referred":
+
+            band(
+                "This request is outside the supported "
+                "assistance scope.",
+                "gray",
+            )
+
+        else:
+
+            band(
+                "We could not complete your banking request.",
+                "amber",
+            )
+
+        if state.triage is None:
+
+            st.write(
+                "BankAssist could not finish understanding "
+                "your question. Try asking one clear banking "
+                "question or describing a specific problem."
+            )
+
+        else:
+
+            st.write(
+                "The assistance process ended before an "
+                "approved answer could be prepared."
+            )
+
+        st.markdown("**What you can do next**")
+
+        st.markdown(
+            "- Start a new request using the button below.\n"
+            "- Describe one banking question at a time.\n"
+            "- If necessary, contact your financial institution "
+            "through its official support channels."
+        )
+
+        st.button(
+            "Start another request",
+            type="primary",
+            width="stretch",
+            on_click=reset_workspace,
+            key=f"retry_{report.case_id}",
+        )
+
+        with st.expander("Technical details and limitations"):
+
+            if state.error_message:
+                st.text(state.error_message)
+
+            for item in report.limitations:
+                st.text("• " + item)
+
+        st.download_button(
+            "Download case report (JSON)",
+            report.model_dump_json(indent=2),
+            file_name=f"bankassist_{report.case_id}.json",
+            mime="application/json",
+        )
+
+        st.caption(report.disclaimer)
+
+        return
+
+
     if report.assistance_mode in {
         "general",
         "practical",
@@ -776,7 +848,11 @@ def render_workspace():
         return
     state = get_case_state(st.session_state.bankassist_graph, config)
     intent = state.triage.intent if state.triage else "unknown"
-    if state.assistance_mode == "general":
+    if state.triage is None:
+
+        title = "Banking request"
+
+    elif state.assistance_mode == "general":
 
         title = "General banking assistance"
 
@@ -796,10 +872,10 @@ def render_workspace():
         st.button("New request", width="stretch", on_click=reset_workspace, help="Replaces the current case.")
     # Show actual trace-derived progress, never simulated steps.
     stages = [
-        ("triage", "Understand"),
-        ("investigator", "Analyze"),
-        ("reviewer", "Review"),
-        ("finalize", "Report"),
+        ("triage", "01 · Understand request"),
+        ("investigator", "02 · Prepare answer"),
+        ("reviewer", "03 · Check answer"),
+        ("finalize", "04 · Present result"),
     ]
 
     successful = {
@@ -814,7 +890,66 @@ def render_workspace():
         css = "done" if latest.get(node) in successful[node] else "attention" if node in latest else ""
         html += f'<span class="{css}">{label}</span>'
     st.markdown(html + '</div>', unsafe_allow_html=True)
-    st.caption("Teal: successful stage decision · Amber: other recorded decision · Gray: not reached.")
+    st.caption(
+        "Teal: successful stage decision · "
+        "Amber: attention needed or another decision · "
+        "Gray: not reached."
+    )
+
+    with st.expander("What happens at each stage?"):
+
+        st.markdown(
+            "**1. Understand — Triage Agent**  \n"
+            "Identifies your banking issue and selects "
+            "the appropriate assistance mode."
+        )
+
+        st.markdown(
+            "**2. Prepare answer — Investigator Agent**  \n"
+            "Generates banking guidance or retrieves "
+            "official regulatory evidence when applicable."
+        )
+
+        st.markdown(
+            "**3. Check answer — Reviewer Agent**  \n"
+            "Checks the proposed response for relevance, "
+            "unsupported claims and safety concerns."
+        )
+
+        st.markdown(
+            "**4. Present result — Finalization**  \n"
+            "Displays the approved answer and its limitations."
+        )
+
+        st.caption(
+            "Automated AI review is not independent "
+            "professional verification."
+        )
+
+    if state.triage is not None:
+
+        descriptions = {
+            "general": (
+                "General banking knowledge: explains concepts "
+                "without requiring transaction information."
+            ),
+            "practical": (
+                "Practical banking assistance: provides useful "
+                "next steps without making regulatory determinations."
+            ),
+            "regulatory": (
+                "Regulatory investigation: examines official US "
+                "references within the supported consumer banking scope."
+            ),
+        }
+
+        explanation = descriptions.get(
+            state.assistance_mode
+        )
+
+        if explanation:
+            st.caption(explanation)
+
     if st.session_state.bankassist_demo:
         st.caption("Controlled demonstration — not a real customer record.")
     if state.urgent_actions:

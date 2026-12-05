@@ -126,6 +126,21 @@ CLASSIFICATION:
   high certainty even if its category is unknown.
 - Never manufacture confidence probabilities.
 
+
+MULTIPLE BANKING QUESTIONS:
+
+- If the user asks several distinct banking questions
+  requiring different assistance modes, ask which
+  question they would like to address first.
+- Use the clarify route for genuinely ambiguous requests.
+- Do not invent combined BANKING77 intent labels.
+- Alternative intents must be exact categories from
+  the supplied BANKING77 vocabulary.
+- Do not include unknown or out_of_domain as
+  alternative intents.
+- Clarification questions must be short and must
+  not request sensitive financial information.
+
 ASSISTANCE MODES:
 
 general:
@@ -795,6 +810,23 @@ def triage_node(
             structured_phase.value,
         )
 
+    except (ValueError, TypeError) as exc:
+
+        safe_errors = {
+            "The model returned an invalid primary intent.",
+            "The model returned an invalid alternative intent.",
+        }
+
+        if str(exc) in safe_errors:
+
+            return fail(str(exc))
+
+        return fail(
+            "The triage routing decision failed validation."
+        )
+
+    try:
+
         for question in decision.clarifying_questions:
 
             require_safe_text(question)
@@ -802,8 +834,10 @@ def triage_node(
     except (ValueError, TypeError):
 
         return fail(
-            "The triage decision failed validation."
+            "A clarification question failed privacy "
+            "or safety validation."
         )
+
 
     route = decision.route
 
