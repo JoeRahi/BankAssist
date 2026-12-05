@@ -53,7 +53,8 @@ Download or clone the repository, then open a terminal in the folder containing 
 Windows (Git Bash):
 
 ```bash
-py -3.11 -m venv .venv
+python --version
+python -m venv .venv
 source .venv/Scripts/activate
 ```
 
@@ -86,7 +87,7 @@ Never commit `.env` or API keys to GitHub.
 Keep the supplied BANKING77 CSV files, prepared CFPB reference extracts, `data/references/chunks.jsonl` and associated manifests in their original paths. Keep the prepared complaint CSV at the path specified by `PROCESSED_COMPLAINTS_FILE` in `bankassist/config.py` for the analytics page.
 
 ```bash
-python scripts/build_index.py
+python -m scripts.build_index
 ```
 
 This creates the local ChromaDB index. The original large CFPB complaint archive is not needed when the prepared analytics CSV is supplied. The scripts in `scripts/` contain the data inspection and preparation code.
