@@ -521,9 +521,19 @@ def render_clarification(state):
             "personal information."
         )
 
+        if state.assistance_mode == "regulatory":
+
+            st.info(
+                "Regulatory investigations require explicitly "
+                "confirmed banking details. If the questions "
+                "concern jurisdiction, account use or payment "
+                "method, please select the corresponding "
+                "values below as well."
+            )
+
         with st.expander(
-            "Update additional banking details (optional)",
-            expanded=False,
+            "Confirm or update banking details",
+            expanded=state.assistance_mode == "regulatory",
         ):
 
             st.caption(
@@ -1396,12 +1406,13 @@ def render_followup(state):
         same_transaction = st.checkbox(
             "Reuse or update the previous transaction details",
             key=prefix+"_same_transaction",
+            disabled=anchor is None,
         )
 
         if same_transaction:
 
             context_values = render_context_fields(
-                state.context,
+                anchor.context,
                 prefix+"_context",
             )
 
@@ -1472,12 +1483,28 @@ def render_followup(state):
             "BankAssist is preparing your answer..."
         ):
 
-            config, _ = start_followup(
-                graph,
-                previous_config,
-                question=screened.safe_text,
-                context=context,
-            )
+            if anchor_config is not None:
+
+                config, _ = start_followup(
+                    graph,
+                    anchor_config,
+                    question=screened.safe_text,
+                    context=context,
+                )
+
+            else:
+
+                case = CaseInput(
+                    description=screened.safe_text,
+                    context=context,
+                )
+
+                config, _ = start_case(
+                    graph,
+                    case,
+                    provider=state.provider,
+                )
+
 
         st.session_state.bankassist_previous_cases.append({
             "config": previous_config,
@@ -1603,21 +1630,9 @@ def render_workspace():
 
             render_clarification(state)
 
-        elif state.status == "completed":
-
-            render_chat_answer(state)
-
         else:
 
-            render_report(state)
-
-            if st.session_state.bankassist_previous_cases:
-
-                st.button(
-                    "Return to previous answer",
-                    on_click=restore_previous_case,
-                    key=f"ba_follow_back_{state.case_id}",
-                )
+            render_chat_answer(state)
 
     with reports:
 
@@ -1725,7 +1740,11 @@ def render_workspace():
     # This must be outside all three tabs so that
     # st.chat_input stays pinned at the bottom.
 
-    if state.status == "completed":
+    if state.status in {
+        "completed",
+        "referred",
+        "incomplete",
+    } and not get_pending_questions(graph, config):
 
         render_followup(state)
 
