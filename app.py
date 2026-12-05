@@ -1,14 +1,18 @@
 """BankAssist portal entry point. Run with python -m streamlit run app.py."""
+
 import streamlit as st
 
-from ui.project_demo import render_project_demo
 from bankassist.config import APP_VERSION, DEFAULT_PROVIDER
-from ui.home import render_home
-from ui.knowledge import render_knowledge
-from ui.analytics import render_analytics
-from ui.settings import render_settings
-from ui.workspace import initialize_workspace, reset_workspace, render_workspace, PROVIDER_LABELS
 
+from ui.home import render_home
+from ui.project_demo import render_project_demo
+
+from ui.workspace import (
+    initialize_workspace,
+    reset_workspace,
+    render_workspace,
+    PROVIDER_LABELS,
+)
 
 st.set_page_config(page_title="BankAssist | Banking Support", page_icon="🏦",
                    layout="wide", initial_sidebar_state="expanded")
@@ -95,36 +99,20 @@ initialize_workspace()
 # Keep internal page identifiers unchanged for compatibility
 # with the existing workspace and navigation callbacks.
 PAGE_LABELS = {
-    "Overview": "Home",
+    "Overview": "Overview",
     "Banking assistant": "Banking Chat",
-    "Project demo": "Project Demo",
-    "Knowledge center": "Banking Library",
-    "Banking insights": "Analytics",
-    "AI settings": "Settings",
+    "Project demo": "System Demo",
 }
 
 PAGE_DESCRIPTIONS = {
     "Overview": (
-        "Explore available banking services and learn how "
-        "BankAssist works."
+        "Project architecture and agent responsibilities."
     ),
     "Banking assistant": (
-        "Ask a banking question or get help with a "
-        "transaction problem."
+        "Interactive banking questions and conversation."
     ),
     "Project demo": (
-        "See BankAssist in action with a live demonstration."
-    ),
-    "Knowledge center": (
-        "Search banking intent examples and official US "
-        "regulatory references."
-    ),
-    "Banking insights": (
-        "Explore statistics from real CFPB consumer "
-        "complaint records."
-    ),
-    "AI settings": (
-        "Choose your AI provider and inspect its configuration."
+        "Live execution and technical inspection."
     ),
 }
 
