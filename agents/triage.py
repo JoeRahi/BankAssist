@@ -949,9 +949,6 @@ def triage_node(
                 pass
 
 
-
-
-
     try:
 
         for question in decision.clarifying_questions:
