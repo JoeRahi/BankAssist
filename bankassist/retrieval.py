@@ -142,7 +142,7 @@ def get_embedding_model():
             device=EMBEDDING_DEVICE,
             local_files_only=True,
         )
-    except OSError:
+    except Exception:
         # Not cached yet (fresh install): download it once.
         model = SentenceTransformer(
             EMBEDDING_MODEL,
