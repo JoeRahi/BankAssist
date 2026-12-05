@@ -1,0 +1,20 @@
+ .gitattributes                                     |    1 [32m+[m
+ .gitignore                                         |    1 [31m-[m
+ README.md                                          |    2 [32m+[m
+ data/references/original/card_security.html        | 2929 [32m+++++++++++[m
+ data/references/original/cfpb_reuse_policy.html    | 3128 [32m++++++++++++[m
+ data/references/original/complaint_process.html    | 3549 [32m+++++++++++++[m
+ data/references/original/credit_card_disputes.html | 2959 [32m+++++++++++[m
+ data/references/original/eft_faqs.html             | 4233 [32m++++++++++++++++[m
+ data/references/original/money_transfers.html      | 3290 [32m+++++++++++++[m
+ data/references/original/reg_e_1005_11.html        | 3914 [32m+++++++++++++++[m
+ data/references/original/reg_e_1005_2.html         | 3826 [32m++++++++++++++[m
+ data/references/original/reg_e_1005_3.html         | 3948 [32m+++++++++++++++[m
+ data/references/original/reg_e_1005_30.html        | 3741 [32m++++++++++++++[m
+ data/references/original/reg_e_1005_33.html        | 3798 [32m++++++++++++++[m
+ data/references/original/reg_e_1005_6.html         | 3701 [32m++++++++++++++[m
+ data/references/original/reg_e_interp_11.html      | 3510 [32m+++++++++++++[m
+ data/references/original/reg_z_1026_12.html        | 5200 [32m++++++++++++++++++++[m
+ data/references/original/reg_z_1026_13.html        | 5052 [32m+++++++++++++++++++[m
+ .../original/unauthorized_transactions.html        | 3048 [32m++++++++++++[m
+ 19 files changed, 59829 insertions(+), 1 deletion(-)
