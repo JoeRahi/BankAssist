@@ -132,10 +132,15 @@ def show_workflow(state):
         st.write(f"**Reviewer:** `{state.review.decision}`")
         st.caption(state.review.reason)
     usage = summarize_usage(state.usage)
+
+    tokens = usage["known_total_tokens"]
+    latency = usage["api_latency_seconds"]
+
     a, b, c = st.columns(3)
     a.metric("API attempts", usage["attempts"])
-    b.metric("Reported tokens", f"{usage['known_total_tokens']:,}")
-    c.metric("API latency", f"{usage['api_latency_seconds']:.2f} s")
+    b.metric("Reported tokens", f"{tokens:,}" if tokens is not None else "N/A")
+    c.metric("API latency", f"{latency:.2f} s" if latency is not None else "N/A")
+
     st.caption("Actual API latency excludes local processing. Provider-reported cost may be unavailable.")
     with st.expander("API usage records"):
         st.json(usage)
