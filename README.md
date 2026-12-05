@@ -82,6 +82,8 @@ Open `.env` and configure an API key and model for Gemini, Groq or OpenRouter us
 
 Never commit `.env` or API keys to GitHub.
 
+For Gemini or Groq in free-tier-only mode, set `GOOGLE_FREE_ACCOUNT_CONFIRMED=true` or `GROQ_FREE_ACCOUNT_CONFIRMED=true`, respectively, only after confirming your provider account's free-tier settings.
+
 ### 4. Build the vector index
 
 Keep the supplied BANKING77 CSV files, prepared CFPB reference extracts, `data/references/chunks.jsonl` and associated manifests in their original paths. Keep the prepared complaint CSV at the path specified by `PROCESSED_COMPLAINTS_FILE` in `bankassist/config.py` for the analytics page.
