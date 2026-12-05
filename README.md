@@ -73,7 +73,7 @@ The lock file records the tested dependencies, including CPU PyTorch. Other plat
 ### 3. Configure an API provider
 
 ```bash
-cp .env.example .env
+cp -n .env.example .env
 ```
 
 In PowerShell, use `Copy-Item .env.example .env`.
