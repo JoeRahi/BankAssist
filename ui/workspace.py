@@ -106,16 +106,32 @@ def initialize_workspace():
         st.session_state.bankassist_previous_cases = []
 
 def reset_workspace():
-    # Remove widget data from the previous request as well as its checkpoint.
+
+    # Remove widget data from the previous conversation.
     for key in list(st.session_state.keys()):
-        if key.startswith(("ba_new_", "ba_clarify_", "ba_mode_", "ba_form_", "new_", "clarify_", "description_", "case_mode_", "new_case_form_")):
+
+        if key.startswith((
+            "ba_new_",
+            "ba_clarify_",
+            "ba_mode_",
+            "ba_form_",
+            "ba_follow_",
+            "new_",
+            "clarify_",
+            "description_",
+            "case_mode_",
+            "new_case_form_",
+        )):
+
             st.session_state.pop(key, None)
+
     st.session_state.pop("bankassist_starter", None)
     st.session_state.bankassist_graph = build_graph()
     st.session_state.bankassist_config = None
     st.session_state.bankassist_demo = False
     st.session_state.bankassist_form_version += 1
     st.session_state.bankassist_previous_cases = []
+
 
 def render_context_fields(context: CaseContext, prefix: str) -> dict:
     """Collect optional country and confirmed banking context."""
