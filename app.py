@@ -100,6 +100,32 @@ initialize_workspace()
 
 # Keep internal page identifiers unchanged for compatibility
 # with the existing workspace and navigation callbacks.
+PAGE_LABELS = {
+    "Overview": "Overview",
+    "Banking assistant": "Banking Chat",
+    "Project demo": "System Demo",
+    "Banking insights": "Data Analytics",
+    "AI settings": "API Settings",
+}
+
+PAGE_DESCRIPTIONS = {
+    "Overview": (
+        "Project architecture and agent responsibilities."
+    ),
+    "Banking assistant": (
+        "Interactive banking questions and conversation."
+    ),
+    "Project demo": (
+        "Live execution and technical inspection."
+    ),
+    "Banking insights": (
+        "Explore authentic CFPB consumer complaint "
+        "data through interactive charts."
+    ),
+    "AI settings": (
+        "Configure AI providers and inspect API settings."
+    ),
+}
 
 
 if st.session_state.get("bankassist_page") not in PAGE_LABELS:
@@ -180,3 +206,11 @@ elif page == "Banking assistant":
 elif page == "Project demo":
 
     render_project_demo()
+
+elif page == "Banking insights":
+
+    render_analytics()
+
+elif page == "AI settings":
+
+    render_settings()
