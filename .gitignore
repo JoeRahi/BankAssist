@@ -12,16 +12,17 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 
-# Original downloaded datasets
-data/banking77/*.csv
+# Unnecessary dataset copies
 data/banking77/*.pdf
+data/banking77/verification/
+
+# Original downloaded data
 data/references/original/
 data/complaints/raw/
 
-# Generated data
-data/references/extracted/
-data/complaints/processed.csv
+# Generated vector database
 data/chroma/
+data/manifests/vector_index.json
 *.sqlite
 *.sqlite3
 *.db
@@ -31,6 +32,11 @@ data/chroma/
 private_cases/
 logs/
 *.log
+
+# Local execution reports
+results/*
+!results/evaluation/
+!results/evaluation/**
 
 # Local model caches
 .cache/

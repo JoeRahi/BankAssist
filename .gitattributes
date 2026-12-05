@@ -1,0 +1,6 @@
+# Preserve dataset bytes and SHA-256 fingerprints
+data/banking77/*.csv -text
+data/banking77/categories.json -text
+data/references/chunks.jsonl -text
+data/references/extracted/*.txt -text
+data/complaints/processed.csv -text
