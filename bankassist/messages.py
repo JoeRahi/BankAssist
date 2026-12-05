@@ -17,7 +17,11 @@ from langchain_core.messages import (
 
 from bankassist.config import MAX_TOOL_ROUNDS
 
-from bankassist.state import BankingState
+from bankassist.state import (
+    BankingState,
+    ConversationTurn,
+    MAX_HISTORY_TURNS,
+)
 
 from bankassist.schemas import UsageRecord
 
