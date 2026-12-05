@@ -44,9 +44,9 @@ The diagram shows the main execution paths; error paths also reach Finalize. The
 
 ## Installation
 
-We developed and tested the project on Windows with Python 3.11.9. A GPU is not required. Internet access is needed to install packages, download the embedding model initially and call the selected LLM provider.
+We developed and tested BankAssist on Windows using Python 3.11.9 and CPU PyTorch. A GPU is not required. Install Python 3.11 and make sure the `python` command is available in your terminal. Internet access is needed for package installation, the first embedding-model download and LLM API requests. A working API key for one supported provider is needed for live banking assistance.
 
-Download or clone the repository, then open a terminal in the folder containing `app.py`.
+Download the repository using GitHub’s **Code → Download ZIP** option and extract it, or clone the repository using Git. Open a terminal in the extracted or cloned project root (the folder containing `app.py`, `requirements-lock.txt` and `.env.example`). Run all commands below from this folder. These instructions are for a new installation; do not recreate an existing working environment unnecessarily.
 
 ### 1. Create a virtual environment
 
@@ -58,7 +58,7 @@ python -m venv .venv
 source .venv/Scripts/activate
 ```
 
-For Windows PowerShell, activate with `.\.venv\Scripts\Activate.ps1` instead.
+Check that `python --version` reports Python 3.11 before creating the environment. For Windows PowerShell, activate with `.\.venv\Scripts\Activate.ps1` instead of the `source` command. The following Python commands work in either shell after activation.
 
 ### 2. Install dependencies
 
@@ -68,7 +68,7 @@ python -m pip install -r requirements-lock.txt --extra-index-url https://downloa
 python -m pip check
 ```
 
-The lock file records the tested dependencies, including CPU PyTorch. Other platforms may require compatible dependency versions from `requirements.txt`.
+The lock file records the tested Windows dependency versions, including CPU PyTorch. A successful `pip check` reports `No broken requirements found`. On other operating systems, compatible dependencies may need to be resolved using `requirements.txt` and the appropriate PyTorch build; those environments have not been independently tested.
 
 ### 3. Configure an API provider
 
@@ -76,23 +76,44 @@ The lock file records the tested dependencies, including CPU PyTorch. Other plat
 cp -n .env.example .env
 ```
 
-In PowerShell, use `Copy-Item .env.example .env`.
+In PowerShell, use `if (!(Test-Path .env)) { Copy-Item .env.example .env }`. These commands preserve an existing `.env` file.
 
-Open `.env` and configure an API key and model for Gemini, Groq or OpenRouter using the supplied template. Set `DEFAULT_PROVIDER` to the chosen provider. Only one working provider is required. Gemini was used for our recorded demonstrations. Review the free-tier settings according to your own account; they do not guarantee zero billing.
+Open `.env` in a text editor. Only one working provider is required. Gemini was used in our live development demonstrations. For example, to use Gemini, set the following variables (replace the placeholder with your own key, obtained from your provider account):
+
+```dotenv
+DEFAULT_PROVIDER=gemini
+FREE_TIER_ONLY=true
+GOOGLE_API_KEY=YOUR_OWN_API_KEY
+GOOGLE_MODEL=gemini-3.5-flash-lite
+GOOGLE_FREE_ACCOUNT_CONFIRMED=true
+```
+
+Set `GOOGLE_FREE_ACCOUNT_CONFIRMED=true` only after verifying that your account is configured for free-tier usage. For Groq, set `DEFAULT_PROVIDER=groq`, fill `GROQ_API_KEY` and `GROQ_MODEL`, and set `GROQ_FREE_ACCOUNT_CONFIRMED=true` only after the same verification. For OpenRouter, set `DEFAULT_PROVIDER=openrouter`, fill `OPENROUTER_API_KEY` and use a supported free model in free-tier-only mode. Keep the other template variables, including disabled tracing. Provider availability, quotas and billing depend on your own account; the application does not guarantee zero charges.
 
 Never commit `.env` or API keys to GitHub.
 
-For Gemini or Groq in free-tier-only mode, set `GOOGLE_FREE_ACCOUNT_CONFIRMED=true` or `GROQ_FREE_ACCOUNT_CONFIRMED=true`, respectively, only after confirming your provider account's free-tier settings.
-
 ### 4. Build the vector index
 
-Keep the supplied BANKING77 CSV files, prepared CFPB reference extracts, `data/references/chunks.jsonl` and associated manifests in their original paths. Keep the prepared complaint CSV at the path specified by `PROCESSED_COMPLAINTS_FILE` in `bankassist/config.py` for the analytics page.
+The repository supplies the prepared public datasets. Keep these files in the following locations, relative to the project root:
+
+```text
+data/banking77/train.csv
+data/banking77/test.csv
+data/banking77/categories.json
+data/references/chunks.jsonl
+data/references/sources.csv
+data/references/extracted/
+data/manifests/reference_preparation.json
+data/complaints/processed.csv
+```
+
+If the repository layout is preserved, no manual data relocation should be needed. If you move the data to another location, review the path constants in `bankassist/config.py`, including `PROCESSED_COMPLAINTS_FILE` for the analytics CSV. Run the index builder from the project root:
 
 ```bash
 python -m scripts.build_index
 ```
 
-This creates the local ChromaDB index. The original large CFPB complaint archive is not needed when the prepared analytics CSV is supplied. The scripts in `scripts/` contain the data inspection and preparation code.
+This builds the local ChromaDB database in `data/chroma/` and generates `data/manifests/vector_index.json`. The first run may download the embedding model. A successful build should index 10,003 BANKING77 training examples and 496 CFPB reference passages. The original large CFPB complaint archive is not needed for the supplied analytics CSV. The scripts in `scripts/` contain data inspection and preparation code.
 
 ## Running BankAssist
 
@@ -100,7 +121,7 @@ This creates the local ChromaDB index. The original large CFPB complaint archive
 python -m streamlit run app.py
 ```
 
-Open http://localhost:8501 in your browser. Stop the application with Ctrl+C.
+Open http://localhost:8501 in your browser. Stop the application with Ctrl+C in the terminal. If port 8501 is already in use, run `python -m streamlit run app.py --server.port 8502` instead and open http://localhost:8502.
 
 The interface contains five pages:
 
@@ -110,9 +131,17 @@ The interface contains five pages:
 - **Data Analytics:** CFPB complaint statistics and charts.
 - **API Settings:** provider configuration.
 
-To test the complete regulatory workflow, select the duplicate debit card payment scenario in System Demo. After execution, inspect the workflow, tools, messages, structured outputs and checkpoints. The missing-context scenario can demonstrate clarification and resumption when the model requests clarification.
+To check the installation:
 
-The command-line demonstration is also available:
+1. Open Overview and confirm both architecture diagrams appear.
+2. Open Data Analytics and confirm complaint charts load.
+3. Open System Demo, choose your configured AI provider, select the duplicate debit card payment scenario, confirm consent to send fictional scenario data and click **Run workflow**.
+4. Inspect Workflow, Tools & RAG, Messages & SOM, State & checkpoints and Final answer.
+5. If the case requests clarification, provide the missing fictional details and resume. The missing-context scenario can also be used to demonstrate this route.
+
+If an API request fails, check the key, provider selection, model, account confirmation and quota. If retrieval fails, check the data paths and rebuild the index from the project root.
+
+Optional command-line demonstration (example using Gemini):
 
 ```bash
 python main.py --demo --provider gemini --trace --messages --save-demo
@@ -131,6 +160,8 @@ Use fictional or non-sensitive information only. Do not enter real account numbe
 Complaint statistics are separate from regulatory evidence and do not verify individual transactions.
 
 ## Testing and results
+
+These commands are optional and are not required to launch the application. Run them from the project root after setup.
 
 ```bash
 python -m pytest tests/ -q
@@ -167,7 +198,9 @@ main.py       Command-line entry point
 
 ## Team and references
 
-Add the actual team members and their contributions here before submission.
+<!-- Replace this note with the actual team members and their contributions before submission. -->
+
+Team members: [Add actual names and contributions]
 
 - BANKING77: Casanueva et al., *Efficient Intent Detection with Dual Sentence Encoders* (2020), [paper](https://arxiv.org/abs/2003.04807), [dataset](https://github.com/PolyAI-LDN/task-specific-datasets/tree/master/banking_data).
 - CFPB [Consumer Complaint Database](https://www.consumerfinance.gov/data-research/consumer-complaints/) and [official regulatory references](https://www.consumerfinance.gov/rules-policy/regulations/). Original source URLs are recorded in the prepared reference inventory.
