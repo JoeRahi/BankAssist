@@ -135,7 +135,7 @@ def input_fingerprints() -> dict:
 def get_embedding_model():
     """Load the cached embedding model once per process."""
 
-        try:
+    try:
         # Use the local cache first (fast, works offline).
         model = SentenceTransformer(
             EMBEDDING_MODEL,
@@ -159,7 +159,6 @@ def get_embedding_model():
         )
 
     return model
-
 
 def embed_texts(
     texts: list[str],
