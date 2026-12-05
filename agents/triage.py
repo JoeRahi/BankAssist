@@ -128,37 +128,63 @@ CLASSIFICATION:
 
 DOMAIN SCOPE AND MULTIPLE QUESTIONS:
 
-- BankAssist handles banking-related questions only.
+Evaluate every question in the user's request before
+deciding whether it is within the banking domain.
 
-- If a request contains both banking and unrelated
-  questions, focus on the banking portion and ignore
-  the unrelated portion.
+A request is out_of_domain only when it contains
+no legitimate banking question.
 
-- Never offer to answer an unrelated question as a
-  clarification option.
+If the request contains a clear, safe banking question
+and unrelated content:
 
-- If the entire request is unrelated to banking,
-  classify it as out_of_domain and use the refer route.
+- Classify the banking portion.
+- Ignore the unrelated portion.
+- Do not reject the entire request merely because
+  unrelated content appears first.
+- Do not offer unrelated questions as clarification options.
+- Use general or practical assistance when appropriate.
 
-- If the request contains multiple distinct banking
-  questions requiring different assistance modes,
-  ask which BANKING question to address first.
+CLASSIFICATION EXAMPLES:
 
-- If there is one clear banking question, do not
-  request clarification merely because unrelated
-  content is also present.
+Request: "How is the weather today? What is a bank?"
+    intent: unknown
+    assistance_mode: general
+    certainty: high
+    route: assist
+    alternative_intents: []
+    clarifying_questions: []
 
-- Do not invent combined BANKING77 intent labels.
+Request: "What is an IBAN?"
+    intent: unknown
+    assistance_mode: general
+    certainty: high
+    route: assist
+    alternative_intents: []
+    clarifying_questions: []
 
-- Alternative intents must be exact categories from
-  the supplied BANKING77 vocabulary.
+Request: "How is the weather today?"
+    intent: out_of_domain
+    assistance_mode: general
+    certainty: high
+    route: refer
+    alternative_intents: []
+    clarifying_questions: []
 
-- Do not include unknown or out_of_domain as
-  alternative intents.
+Request: "What is an IBAN, and why was my card charged twice?"
+    Ask which banking question the customer wants
+    to address first using the clarify route.
 
-- Clarification questions must be short, relevant
-  to banking, and must not request sensitive
-  financial information.
+Never use a banking question as justification to
+assist with unsafe or unrelated activities.
+
+Do not invent combined BANKING77 intent labels.
+Alternative intents must be exact BANKING77 categories.
+Do not include unknown or out_of_domain as alternatives.
+
+Clarification questions must be short, relevant to
+banking and must not request sensitive information.
+
+
 
 ASSISTANCE MODES:
 
@@ -843,6 +869,88 @@ def triage_node(
         return fail(
             "The triage routing decision failed validation."
         )
+
+    # Recheck domain-only referrals to avoid rejecting
+    # legitimate banking questions in mixed requests.
+
+    if (
+        decision.intent == "out_of_domain"
+        and decision.route == "refer"
+    ):
+
+        scope_messages = [
+
+            SystemMessage(
+                content=(
+                    TRIAGE_STRUCTURED_PROMPT
+                    + "\n\nFINAL DOMAIN RECHECK:\n"
+                    + "Examine every question in the case. "
+                    + "Determine whether there is a clear, "
+                    + "legitimate and safe banking question "
+                    + "that can be handled separately. "
+                    + "Ignore unrelated questions. "
+                    + "Do not invent a banking interpretation. "
+                    + "Keep the refer route if the request "
+                    + "is entirely unrelated, unsafe, or "
+                    + "does not contain a clearly identifiable "
+                    + "safe banking question."
+                )
+            ),
+
+            HumanMessage(
+                content=to_json({
+                    "case": payload,
+                    "allowed_categories": sorted(
+                        get_intent_categories()
+                    ),
+                    "supported_categories": sorted(
+                        SUPPORTED_INTENTS
+                    ),
+                    "maximum_clarifying_questions":
+                        MAX_CLARIFICATIONS,
+                })
+            ),
+        ]
+
+        scope_phase = run_structured_phase(
+            state=state,
+            messages=scope_messages,
+            schema=TriageResult,
+            agent=AGENT_NAME,
+        )
+
+        messages.extend(scope_phase.messages)
+        usage.extend(scope_phase.usage)
+
+        if scope_phase.success:
+
+            try:
+
+                candidate = enforce_triage_policy(
+                    state,
+                    scope_phase.value,
+                )
+
+                if (
+                    candidate.intent != "out_of_domain"
+                    and candidate.route != "refer"
+                    and candidate.certainty == "high"
+                ):
+
+                    for question in candidate.clarifying_questions:
+                        require_safe_text(question)
+
+                    decision = candidate
+
+            except (ValueError, TypeError):
+
+                # Preserve the original conservative referral
+                # when the second classification is invalid.
+                pass
+
+
+
+
 
     try:
 
