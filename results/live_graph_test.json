@@ -1,0 +1,171 @@
+{
+  "case_id": "d7847d5c-cbc4-4d01-a1c0-805ad32922a5",
+  "provider": "groq",
+  "status": "incomplete",
+  "intent": "transaction_charged_twice",
+  "summary": "A fully reviewed investigation could not be completed.",
+  "context": {
+    "jurisdiction": "US",
+    "account_purpose": "consumer",
+    "payment_method": "debit_card",
+    "transaction_status": "posted",
+    "authorized": null,
+    "amount": "25.50",
+    "currency": "USD",
+    "transaction_on": "2025-01-01",
+    "discovered_on": null,
+    "first_statement_sent_on": null,
+    "ordinary_statement_rule_confirmed": null,
+    "notice_received_on": null,
+    "bank_contacted": null,
+    "card_lost_or_stolen": false,
+    "card_still_in_possession": true,
+    "transfer_received": null,
+    "transfer_expected_on": null,
+    "transfer_received_on": null
+  },
+  "confirmed_facts": [
+    {
+      "field_name": "jurisdiction",
+      "value": "US",
+      "source": "user_form"
+    },
+    {
+      "field_name": "account_purpose",
+      "value": "consumer",
+      "source": "user_form"
+    },
+    {
+      "field_name": "payment_method",
+      "value": "debit_card",
+      "source": "user_form"
+    },
+    {
+      "field_name": "transaction_status",
+      "value": "posted",
+      "source": "user_form"
+    },
+    {
+      "field_name": "amount",
+      "value": "25.50",
+      "source": "user_form"
+    },
+    {
+      "field_name": "currency",
+      "value": "USD",
+      "source": "user_form"
+    },
+    {
+      "field_name": "transaction_on",
+      "value": "2025-01-01",
+      "source": "user_form"
+    },
+    {
+      "field_name": "card_lost_or_stolen",
+      "value": "False",
+      "source": "user_form"
+    },
+    {
+      "field_name": "card_still_in_possession",
+      "value": "True",
+      "source": "user_form"
+    }
+  ],
+  "urgent_actions": [],
+  "claims": [],
+  "recommended_actions": [],
+  "evidence": [],
+  "timeline": null,
+  "review": null,
+  "dispute_draft": null,
+  "missing_facts": [],
+  "limitations": [
+    "Automated LLM review does not guarantee factual or legal correctness.",
+    "Regulatory extracts may be incomplete and must be checked against their original official sources.",
+    "The selected provider is temporarily rate-limited.",
+    "Contact the financial institution for further assistance."
+  ],
+  "usage": [
+    {
+      "provider": "groq",
+      "requested_model": "openai/gpt-oss-20b",
+      "reported_model": "openai/gpt-oss-20b",
+      "agent": "triage",
+      "operation": "tool_calling",
+      "attempt": 1,
+      "status": "success",
+      "input_tokens": 645,
+      "output_tokens": 58,
+      "total_tokens": 703,
+      "reported_cost": null,
+      "latency_seconds": 0.7823,
+      "error_type": null,
+      "timestamp_utc": "2026-12-04T19:12:43.791288Z"
+    },
+    {
+      "provider": "groq",
+      "requested_model": "openai/gpt-oss-20b",
+      "reported_model": "openai/gpt-oss-20b",
+      "agent": "triage",
+      "operation": "structured_output",
+      "attempt": 2,
+      "status": "success",
+      "input_tokens": 1773,
+      "output_tokens": 192,
+      "total_tokens": 1965,
+      "reported_cost": null,
+      "latency_seconds": 0.6963,
+      "error_type": null,
+      "timestamp_utc": "2026-12-04T19:12:47.110105Z"
+    },
+    {
+      "provider": "groq",
+      "requested_model": "openai/gpt-oss-20b",
+      "reported_model": "openai/gpt-oss-20b",
+      "agent": "investigator",
+      "operation": "tool_calling",
+      "attempt": 3,
+      "status": "success",
+      "input_tokens": 736,
+      "output_tokens": 119,
+      "total_tokens": 855,
+      "reported_cost": null,
+      "latency_seconds": 0.7103,
+      "error_type": null,
+      "timestamp_utc": "2026-12-04T19:12:48.496540Z"
+    },
+    {
+      "provider": "groq",
+      "requested_model": "openai/gpt-oss-20b",
+      "reported_model": "openai/gpt-oss-20b",
+      "agent": "investigator",
+      "operation": "structured_output",
+      "attempt": 4,
+      "status": "success",
+      "input_tokens": 2712,
+      "output_tokens": 1560,
+      "total_tokens": 4272,
+      "reported_cost": null,
+      "latency_seconds": 2.3862,
+      "error_type": null,
+      "timestamp_utc": "2026-12-04T19:12:51.666661Z"
+    },
+    {
+      "provider": "groq",
+      "requested_model": "openai/gpt-oss-20b",
+      "reported_model": null,
+      "agent": "investigator",
+      "operation": "structured_output",
+      "attempt": 5,
+      "status": "rate_limited",
+      "input_tokens": null,
+      "output_tokens": null,
+      "total_tokens": null,
+      "reported_cost": null,
+      "latency_seconds": 0.2156,
+      "error_type": "RateLimitError",
+      "timestamp_utc": "2026-12-04T19:12:51.906613Z"
+    }
+  ],
+  "disclaimer": "BankAssist provides educational assistance for US consumer banking issues. It does not provide professional legal advice, verify transactions, determine liability, guarantee reimbursement or submit disputes. Regulatory applicability depends on the actual facts and circumstances. Contact your financial institution promptly through its official secure channels."
+}

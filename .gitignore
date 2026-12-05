@@ -1,0 +1,43 @@
+# Virtual environment
+.venv/
+venv/
+
+# Private API credentials
+.env
+.env.*
+!.env.example
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Original downloaded datasets
+data/banking77/*.csv
+data/banking77/*.pdf
+data/references/original/
+data/complaints/raw/
+
+# Generated data
+data/references/extracted/
+data/complaints/processed.csv
+data/chroma/
+*.sqlite
+*.sqlite3
+*.db
+*.part
+
+# Private information
+private_cases/
+logs/
+*.log
+
+# Local model caches
+.cache/
+models/
+
+# IDE and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

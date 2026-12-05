@@ -1,0 +1,17 @@
+source_id,filename,family,kind,expected_heading,url,index
+reg_e_1005_2,reg_e_1005_2.html,reg_e,regulation,1005.2,https://www.consumerfinance.gov/rules-policy/regulations/1005/2/,yes
+reg_e_1005_3,reg_e_1005_3.html,reg_e,regulation,1005.3,https://www.consumerfinance.gov/rules-policy/regulations/1005/3/,yes
+reg_e_1005_6,reg_e_1005_6.html,reg_e,regulation,1005.6,https://www.consumerfinance.gov/rules-policy/regulations/1005/6/,yes
+reg_e_1005_11,reg_e_1005_11.html,reg_e,regulation,1005.11,https://www.consumerfinance.gov/rules-policy/regulations/1005/11/,yes
+reg_e_interp_11,reg_e_interp_11.html,reg_e,interpretation,1005.11,https://www.consumerfinance.gov/rules-policy/regulations/1005/interp-11/,yes
+reg_e_1005_30,reg_e_1005_30.html,remittance,regulation,1005.30,https://www.consumerfinance.gov/rules-policy/regulations/1005/30/,yes
+reg_e_1005_33,reg_e_1005_33.html,remittance,regulation,1005.33,https://www.consumerfinance.gov/rules-policy/regulations/1005/33/,yes
+reg_z_1026_12,reg_z_1026_12.html,reg_z,regulation,1026.12,https://www.consumerfinance.gov/rules-policy/regulations/1026/12/,yes
+reg_z_1026_13,reg_z_1026_13.html,reg_z,regulation,1026.13,https://www.consumerfinance.gov/rules-policy/regulations/1026/13/,yes
+eft_faqs,eft_faqs.html,reg_e,guidance,Electronic Fund Transfers FAQs,https://www.consumerfinance.gov/compliance/compliance-resources/deposit-accounts-resources/electronic-fund-transfers/electronic-fund-transfers-faqs/,yes
+unauthorized_transactions,unauthorized_transactions.html,reg_e,guidance,unauthorized transaction,https://www.consumerfinance.gov/ask-cfpb/how-do-i-get-my-money-back-after-i-discover-an-unauthorized-transaction-or-money-missing-from-my-bank-account-en-1017/,yes
+card_security,card_security.html,general,guidance,Watch accounts closely,https://www.consumerfinance.gov/consumer-tools/bank-accounts/watch-accounts-closely-when-card-data-is-hacked/,yes
+credit_card_disputes,credit_card_disputes.html,reg_z,guidance,How do I dispute a charge,https://www.consumerfinance.gov/ask-cfpb/how-do-i-dispute-a-charge-on-my-credit-card-bill-en-61/,yes
+money_transfers,money_transfers.html,remittance,guidance,Money transfers,https://www.consumerfinance.gov/consumer-tools/money-transfers/,yes
+complaint_process,complaint_process.html,general,guidance,Submit a complaint,https://www.consumerfinance.gov/complaint/,yes
+cfpb_reuse_policy,cfpb_reuse_policy.html,documentation,documentation,Website Privacy Policy,https://www.consumerfinance.gov/privacy/website-privacy-policy/,no
