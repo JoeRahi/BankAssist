@@ -17,6 +17,7 @@ from bankassist.config import (
 
 from bankassist.schemas import (
     Provider,
+    AssistanceMode,
     CaseInput,
     CaseContext,
     FactRecord,
@@ -24,6 +25,7 @@ from bankassist.schemas import (
     TriageResult,
     Evidence,
     InvestigationResult,
+    GeneralAssistanceResult,
     TimelineResult,
     ReviewResult,
     DisputeDraft,
@@ -47,6 +49,7 @@ CaseStatus = Literal[
 
 WorkflowRoute = Literal[
     "triage",
+    "assist",
     "investigate",
     "clarify",
     "review",
@@ -175,6 +178,7 @@ class BankingState(BaseModel):
     )
 
     triage: TriageResult | None = None
+    assistance_mode: AssistanceMode | None = None
 
     # ------------------------------------------------
     # Human clarification
@@ -205,6 +209,8 @@ class BankingState(BaseModel):
     )
 
     investigation: InvestigationResult | None = None
+
+    general_assistance: GeneralAssistanceResult | None = None
 
     timeline: TimelineResult | None = None
 
@@ -351,11 +357,12 @@ def append_usage(
 # ==================================================
 
 def clear_investigation() -> dict:
-    """Remove stale findings before reinvestigation."""
+    """Remove stale findings before clarification or revision."""
 
     return {
         "evidence": [],
         "investigation": None,
+        "general_assistance": None,
         "timeline": None,
         "review": None,
         "dispute_draft": None,

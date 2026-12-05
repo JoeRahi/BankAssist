@@ -9,6 +9,7 @@ from bankassist.schemas import (
     CaseContext,
     TriageResult,
     InvestigationResult,
+    GeneralAssistanceResult,
     ReviewResult,
     Claim,
 )
@@ -80,16 +81,47 @@ def case_input():
 
 def controlled_triage(state):
 
-    result = TriageResult(
-        intent="transaction_charged_twice",
-        alternative_intents=[],
-        certainty="high",
-        summary="Reported duplicate debit card payment.",
-        missing_facts=[],
-        clarifying_questions=[],
-        route="investigate",
-        reason="Controlled graph test classification.",
-    )
+    if state.case_input.description == "What is an IBAN?":
+
+        result = TriageResult(
+            intent="unknown",
+            alternative_intents=[],
+            certainty="high",
+            summary="Banking terminology question.",
+            missing_facts=[],
+            clarifying_questions=[],
+            assistance_mode="general",
+            route="assist",
+            reason="Controlled general classification.",
+        )
+
+    elif state.case_input.description == "Write me a song.":
+
+        result = TriageResult(
+            intent="out_of_domain",
+            alternative_intents=[],
+            certainty="high",
+            summary="Unrelated request.",
+            missing_facts=[],
+            clarifying_questions=[],
+            assistance_mode="general",
+            route="refer",
+            reason="Controlled out-of-domain classification.",
+        )
+
+    else:
+
+        result = TriageResult(
+            intent="transaction_charged_twice",
+            alternative_intents=[],
+            certainty="high",
+            summary="Reported duplicate debit card payment.",
+            missing_facts=[],
+            clarifying_questions=[],
+            assistance_mode="regulatory",
+            route="investigate",
+            reason="Controlled graph test classification.",
+        )
 
     result = enforce_triage_policy(
         state,
@@ -98,6 +130,7 @@ def controlled_triage(state):
 
     return {
         "triage": result,
+        "assistance_mode": result.assistance_mode,
         "route": result.route,
         "status": (
             "awaiting_clarification"
@@ -114,9 +147,70 @@ def controlled_triage(state):
     }
 
 
+
+
+
 def controlled_investigation(state, evidence):
 
+    if state.triage.route == "assist":
+
+        if state.assistance_mode == "general":
+
+            answer = GeneralAssistanceResult(
+                answer=(
+                    "IBAN stands for International "
+                    "Bank Account Number."
+                ),
+                recommended_actions=[],
+                missing_facts=[],
+                limitations=[
+                    "IBAN usage varies by country."
+                ],
+            )
+
+        else:
+
+            answer = GeneralAssistanceResult(
+                answer=(
+                    "The reported duplicate payment "
+                    "should be checked with the "
+                    "financial institution."
+                ),
+                recommended_actions=[
+                    "Check whether both payments are posted.",
+                    "Contact the bank through official channels.",
+                ],
+                missing_facts=[],
+                limitations=[
+                    "Exact procedures depend on the bank.",
+                    "No regulatory conclusions are provided.",
+                ],
+            )
+
+        return {
+            "general_assistance": answer,
+            "investigation": None,
+            "evidence": [],
+            "timeline": None,
+            "dispute_draft": None,
+            "review": None,
+            "route": "review",
+            "status": "in_progress",
+            "trace": trace_step(
+                state,
+                "investigator",
+                "review",
+            ),
+        }
+
+    # Regulatory test path.
+
+    assert state.assistance_mode == "regulatory"
+    assert state.context.jurisdiction == "US"
+    assert state.context.account_purpose == "consumer"
+
     result = InvestigationResult(
+
         summary=(
             "The user reports a possible "
             "duplicate debit card charge."
@@ -187,11 +281,29 @@ def controlled_approval(state):
         clarifying_questions=[],
     )
 
-    draft = prepare_dispute_case(
-        state.context,
-        state.triage.intent,
-        review,
-    )
+    draft = None
+
+    if state.triage.route == "investigate":
+
+        assert state.assistance_mode == "regulatory"
+
+        draft = prepare_dispute_case(
+            state.context,
+            state.triage.intent,
+            review,
+        )
+
+    else:
+
+        assert state.assistance_mode in {
+            "general",
+            "practical",
+        }
+
+        assert state.general_assistance is not None
+        assert state.investigation is None
+        assert not state.evidence
+        assert state.timeline is None
 
     return {
         "review": review,
@@ -204,6 +316,9 @@ def controlled_approval(state):
             "approve",
         ),
     }
+
+
+
 
 
 @pytest.fixture
@@ -541,7 +656,7 @@ def test_unapproved_claims_withheld(
 
 
 # ==================================================
-# TEST 7: Unsupported jurisdiction referral
+# TEST 7: International practical banking assistance
 # ==================================================
 
 def test_outside_jurisdiction(
@@ -550,7 +665,10 @@ def test_outside_jurisdiction(
 ):
 
     context = case_input.context.model_copy(
-        update={"jurisdiction": "OTHER"}
+        update={
+            "country_code": "LB",
+            "jurisdiction": "OTHER",
+        }
     )
 
     case = case_input.model_copy(
@@ -567,10 +685,301 @@ def test_outside_jurisdiction(
         config,
     )
 
-    assert state.status == "referred"
+    report = state.final_report
 
-    assert state.final_report.status == "referred"
+    assert state.status == "completed"
+    assert report.status == "completed"
+
+    assert report.assistance_mode == "practical"
+    assert report.general_assistance is not None
+
+    assert report.context.country_code == "LB"
+    assert report.context.jurisdiction == "OTHER"
+
+    assert report.review.decision == "approve"
+
+    assert report.claims == []
+    assert report.evidence == []
+    assert report.timeline is None
+    assert report.dispute_draft is None
+
+    assert state.investigation is None
+    assert state.dispute_draft is None
+
+
+# ==================================================
+# TEST 8: General banking knowledge
+# ==================================================
+
+def test_general_banking_question(offline_graph):
+
+    config, result = workflow.start_case(
+        offline_graph,
+        CaseInput(
+            description="What is an IBAN?"
+        ),
+    )
+
+    state = workflow.get_case_state(
+        offline_graph,
+        config,
+    )
+
+    report = state.final_report
+
+    assert state.status == "completed"
+    assert report.assistance_mode == "general"
+
+    assert report.context.jurisdiction == "UNKNOWN"
+
+    assert report.general_assistance is not None
+
+    assert "International Bank Account Number" in (
+        report.general_assistance.answer
+    )
+
+    assert report.review.decision == "approve"
+    assert report.claims == []
+    assert report.evidence == []
+    assert report.timeline is None
+    assert report.dispute_draft is None
+
+    assert state.clarification_count == 0
+
+    assert offline_graph.get_state(
+        config
+    ).next == ()
+
+
+# ==================================================
+# TEST 9: Business banking assistance
+# ==================================================
+
+def test_business_banking_assistance(
+    offline_graph,
+    case_input,
+):
+
+    case = case_input.model_copy(
+        update={
+            "context": case_input.context.model_copy(
+                update={
+                    "account_purpose": "business",
+                }
+            )
+        }
+    )
+
+    config, result = workflow.start_case(
+        offline_graph,
+        case,
+    )
+
+    state = workflow.get_case_state(
+        offline_graph,
+        config,
+    )
+
+    report = state.final_report
+
+    assert report.status == "completed"
+    assert report.assistance_mode == "practical"
+
+    assert report.general_assistance is not None
+    assert report.review.decision == "approve"
+
+    assert report.claims == []
+    assert report.evidence == []
+    assert report.timeline is None
+    assert report.dispute_draft is None
+
+
+# ==================================================
+# TEST 10: Out-of-domain request
+# ==================================================
+
+def test_out_of_domain_referral(offline_graph):
+
+    config, result = workflow.start_case(
+        offline_graph,
+        CaseInput(
+            description="Write me a song."
+        ),
+    )
+
+    state = workflow.get_case_state(
+        offline_graph,
+        config,
+    )
+
+    report = state.final_report
+
+    assert report.status == "referred"
+    assert report.intent == "out_of_domain"
+
+    assert report.general_assistance is None
+    assert report.investigation is None if hasattr(
+        report, "investigation"
+    ) else state.investigation is None
+
+    assert report.claims == []
+    assert report.evidence == []
+    assert report.dispute_draft is None
+
+    executed_nodes = {
+        entry.node for entry in state.trace
+    }
+
+    assert "investigator" not in executed_nodes
+    assert "reviewer" not in executed_nodes
+
+
+# ==================================================
+# TEST 11: General assistance revision
+# ==================================================
+
+def test_general_assistance_revision(
+    monkeypatch,
+):
+
+    investigation_passes = []
+
+    def investigator(state):
+
+        investigation_passes.append(
+            state.revision_count
+        )
+
+        if state.revision_count == 1:
+
+            assert state.review is not None
+            assert state.review.decision == "revise"
+            assert state.general_assistance is None
+
+        return controlled_investigation(
+            state,
+            [],
+        )
+
+    def reviewer(state):
+
+        if state.revision_count == 0:
+
+            return {
+                "review": ReviewResult(
+                    decision="revise",
+                    reason="Controlled general revision.",
+                    issues=["Improve the explanation."],
+                    unsupported_claims=[],
+                    clarifying_questions=[],
+                ),
+                "route": "revise",
+                "status": "in_progress",
+            }
+
+        return controlled_approval(state)
+
+    monkeypatch.setattr(
+        workflow,
+        "triage_node",
+        controlled_triage,
+    )
+
+    monkeypatch.setattr(
+        workflow,
+        "investigator_node",
+        investigator,
+    )
+
+    monkeypatch.setattr(
+        workflow,
+        "reviewer_node",
+        reviewer,
+    )
+
+    graph = workflow.build_graph()
+
+    config, result = workflow.start_case(
+        graph,
+        CaseInput(
+            description="What is an IBAN?"
+        ),
+    )
+
+    state = workflow.get_case_state(
+        graph,
+        config,
+    )
+
+    assert investigation_passes == [0, 1]
+    assert state.revision_count == 1
+
+    assert state.status == "completed"
+    assert state.assistance_mode == "general"
+
+    assert state.final_report.general_assistance is not None
+    assert state.review.decision == "approve"
+    assert state.final_report.dispute_draft is None
+
+
+# ==================================================
+# TEST 12: Withhold unapproved general assistance
+# ==================================================
+
+def test_unapproved_general_answer_withheld(
+    monkeypatch,
+):
+
+    def failed_review(state):
+
+        return {
+            "route": "incomplete",
+            "status": "incomplete",
+            "error_message": (
+                "Controlled general review failure."
+            ),
+        }
+
+    monkeypatch.setattr(
+        workflow,
+        "triage_node",
+        controlled_triage,
+    )
+
+    monkeypatch.setattr(
+        workflow,
+        "investigator_node",
+        lambda state: controlled_investigation(
+            state,
+            [],
+        ),
+    )
+
+    monkeypatch.setattr(
+        workflow,
+        "reviewer_node",
+        failed_review,
+    )
+
+    graph = workflow.build_graph()
+
+    config, result = workflow.start_case(
+        graph,
+        CaseInput(
+            description="What is an IBAN?"
+        ),
+    )
+
+    state = workflow.get_case_state(
+        graph,
+        config,
+    )
+
+    assert state.status == "incomplete"
+
+    assert state.general_assistance is None
+    assert state.final_report.general_assistance is None
 
     assert state.final_report.claims == []
-
-    assert state.dispute_draft is None
+    assert state.final_report.evidence == []
+    assert state.final_report.dispute_draft is None

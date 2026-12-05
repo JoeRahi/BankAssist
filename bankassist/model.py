@@ -262,10 +262,13 @@ def get_structured_model(
         else "function_calling"
     )
 
-
     if (
-    provider in {"groq", "gemini"}
-    and schema.__name__ == "InvestigationResult"):
+        provider in {"groq", "gemini"}
+        and schema.__name__ in {
+            "InvestigationResult",
+            "GeneralAssistanceResult",
+        }
+    ):
 
         method = "json_mode"
 

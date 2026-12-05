@@ -50,16 +50,17 @@ from agents.reviewer import reviewer_node
 
 
 DISCLAIMER = (
-    "BankAssist provides educational assistance for "
-    "US consumer banking issues. It does not provide "
-    "professional legal advice, verify transactions, "
-    "determine liability, guarantee reimbursement "
-    "or submit disputes. Regulatory applicability "
-    "depends on the actual facts and circumstances. "
-    "Contact your financial institution promptly "
-    "through its official secure channels."
+    "BankAssist provides international general banking "
+    "information and specialized US consumer banking "
+    "regulatory assistance within its supported scope. "
+    "It does not provide professional legal or financial "
+    "advice, verify transactions, determine liability, "
+    "guarantee reimbursement or submit disputes. "
+    "General assistance is not independently verified "
+    "regulatory guidance. Contact your financial "
+    "institution through its official secure channels "
+    "when appropriate."
 )
-
 
 # ==================================================
 # Confirmed facts and provenance
@@ -388,6 +389,7 @@ def clarification_node(
         "urgent_actions": urgent_actions,
         "intent_examples": [],
         "triage": None,
+        "assistance_mode": None,
         "status": "in_progress",
         "route": "triage",
         "error_message": None,
@@ -406,13 +408,14 @@ def clarification_node(
 def revision_node(
     state: BankingState,
 ) -> dict:
+    """Revise general assistance or regulatory findings."""
 
     if not can_revise(state):
 
         return incomplete_update(
             state,
             "revision",
-            "The investigation revision limit "
+            "The assistance revision limit "
             "has been reached.",
         )
 
@@ -427,26 +430,70 @@ def revision_node(
             "No valid reviewer feedback exists.",
         )
 
-    # Preserve state.review so the Investigator
-    # receives the actual reviewer feedback.
+    if state.triage is None:
+
+        return incomplete_update(
+            state,
+            "revision",
+            "No valid triage decision exists.",
+        )
+
+    # Select the original assistance route.
+
+    if (
+        state.triage.route == "assist"
+        and state.assistance_mode in {
+            "general",
+            "practical",
+        }
+        and state.assistance_mode
+        == state.triage.assistance_mode
+    ):
+
+        next_route = "assist"
+
+    elif (
+        state.triage.route == "investigate"
+        and state.triage.assistance_mode == "regulatory"
+        and state.assistance_mode in {
+            None,
+            "regulatory",
+        }
+    ):
+
+        next_route = "investigate"
+
+    else:
+
+        return incomplete_update(
+            state,
+            "revision",
+            "Invalid assistance mode for revision.",
+        )
+
+    # Remove outdated answers while preserving
+    # reviewer feedback for the Investigator.
 
     return {
+        **clear_investigation(),
+        "review": state.review,
         "revision_count": state.revision_count + 1,
-        "investigation": None,
-        "timeline": None,
-        "evidence": [],
-        "dispute_draft": None,
-        "final_report": None,
         "clarification_questions": [],
         "status": "in_progress",
-        "route": "investigate",
+        "route": next_route,
         "error_message": None,
         "trace": trace_step(
             state,
             "revision",
-            "investigate_again",
+            (
+                "assist_again"
+                if next_route == "assist"
+                else "investigate_again"
+            ),
         ),
     }
+
+
 
 
 # ==================================================
@@ -456,50 +503,141 @@ def revision_node(
 def finalize_node(
     state: BankingState,
 ) -> dict:
+    """Publish only approved banking assistance."""
 
-    approved = (
-        state.route == "approve"
-        and state.triage is not None
-        and state.investigation is not None
+    triage = state.triage
+
+    intent = (
+        triage.intent
+        if triage is not None
+        else "unknown"
+    )
+
+    assistance_mode = (
+        state.assistance_mode
+        or (
+            triage.assistance_mode
+            if triage is not None
+            else "regulatory"
+        )
+    )
+
+    # ---------------------------------------------
+    # 1. Common approval requirements
+    # ---------------------------------------------
+
+    reviewer_approved = (
+        state.privacy_checked
+        and state.route == "approve"
+        and triage is not None
+        and intent != "out_of_domain"
         and state.review is not None
         and state.review.decision == "approve"
+        and not state.review.issues
+        and not state.review.unsupported_claims
+    )
+
+    # ---------------------------------------------
+    # 2. General assistance approval requirements
+    # ---------------------------------------------
+
+    approved_general = (
+        reviewer_approved
+        and assistance_mode in {
+            "general",
+            "practical",
+        }
+        and state.assistance_mode == assistance_mode
+        and triage.route == "assist"
+        and triage.assistance_mode == assistance_mode
+        and state.general_assistance is not None
+        and state.investigation is None
+        and not state.evidence
+        and state.timeline is None
+        and state.dispute_draft is None
+    )
+
+    # ---------------------------------------------
+    # 3. Regulatory approval requirements
+    # ---------------------------------------------
+
+    approved_regulatory = (
+        reviewer_approved
+        and assistance_mode == "regulatory"
+        and triage.route == "investigate"
+        and triage.assistance_mode == "regulatory"
+        and state.context.jurisdiction == "US"
+        and state.context.account_purpose == "consumer"
+        and state.investigation is not None
+        and not state.investigation.needs_clarification
+        and state.general_assistance is None
+        and state.timeline is not None
         and state.dispute_draft is not None
         and bool(state.evidence)
     )
 
-    intent = (
-        state.triage.intent
-        if state.triage
-        else "unknown"
-    )
+    # ---------------------------------------------
+    # 4. Initialize safe report fields
+    # ---------------------------------------------
 
     limitations = [
         (
             "Automated LLM review does not guarantee "
             "factual or legal correctness."
         ),
-        (
-            "Regulatory extracts may be incomplete "
-            "and must be checked against their "
-            "original official sources."
-        ),
     ]
 
     missing_facts = []
 
-    if state.triage:
+    general_answer = None
+
+    claims = []
+    actions = []
+    evidence = []
+
+    timeline = None
+    review = None
+    draft = None
+
+    if triage is not None:
 
         missing_facts.extend(
-            state.triage.missing_facts
+            triage.missing_facts
         )
 
-    if state.investigation:
+    # ---------------------------------------------
+    # 5. Publish approved general assistance
+    # ---------------------------------------------
+
+    if approved_general:
+
+        status = "completed"
+
+        general_answer = state.general_assistance
+
+        summary = general_answer.answer
+
+        review = state.review
 
         missing_facts.extend(
-            state.investigation.missing_facts
+            general_answer.missing_facts
         )
 
-    if approved:
+        limitations.extend(
+            general_answer.limitations
+        )
+
+        limitations.append(
+            "General banking assistance is not "
+            "supported by a verified regulatory "
+            "evidence investigation."
+        )
+
+    # ---------------------------------------------
+    # 6. Publish approved regulatory investigation
+    # ---------------------------------------------
+
+    elif approved_regulatory:
 
         status = "completed"
 
@@ -519,14 +657,25 @@ def finalize_node(
 
         draft = state.dispute_draft
 
+        missing_facts.extend(
+            state.investigation.missing_facts
+        )
+
         limitations.extend(
             state.investigation.limitations
         )
 
-    else:
+        limitations.append(
+            "Regulatory extracts may be incomplete "
+            "and must be checked against their "
+            "original official sources."
+        )
 
-        # Never publish unapproved investigation claims
-        # as completed banking guidance.
+    # ---------------------------------------------
+    # 7. Withhold unapproved AI-generated content
+    # ---------------------------------------------
+
+    else:
 
         status = (
             "referred"
@@ -534,22 +683,20 @@ def finalize_node(
             else "incomplete"
         )
 
-        summary = (
-            "The case is outside the supported "
-            "detailed investigation scope."
-            if status == "referred"
-            else (
-                "A fully reviewed investigation "
+        if status == "referred":
+
+            summary = (
+                "The request could not be handled "
+                "within the supported banking "
+                "assistance scope."
+            )
+
+        else:
+
+            summary = (
+                "A fully reviewed banking answer "
                 "could not be completed."
             )
-        )
-
-        claims = []
-        actions = []
-        evidence = []
-        timeline = None
-        review = None
-        draft = None
 
         if state.error_message:
 
@@ -557,22 +704,31 @@ def finalize_node(
                 state.error_message
             )
 
-        if state.review:
+        if state.review is not None:
 
             limitations.append(
-                "The investigation did not complete "
-                "the approval and drafting process."
+                "The response did not satisfy all "
+                "final approval requirements."
             )
 
-        limitations.append(
-            "Contact the financial institution "
-            "for further assistance."
-        )
+        if intent != "out_of_domain":
+
+            limitations.append(
+                "Contact the financial institution "
+                "through its official channels "
+                "for further assistance."
+            )
+
+    # ---------------------------------------------
+    # 8. Construct the validated final report
+    # ---------------------------------------------
 
     report = CaseReport(
         case_id=state.case_id,
         provider=state.provider,
         status=status,
+        assistance_mode=assistance_mode,
+        general_assistance=general_answer,
         intent=intent,
         summary=summary,
         context=state.context,
@@ -594,8 +750,14 @@ def finalize_node(
         disclaimer=DISCLAIMER,
     )
 
+    # ---------------------------------------------
+    # 9. Return the final state
+    # ---------------------------------------------
+
     return {
         "final_report": report,
+        "assistance_mode": assistance_mode,
+        "general_assistance": general_answer,
         "dispute_draft": draft,
         "status": status,
         "route": "finalize",
@@ -606,6 +768,8 @@ def finalize_node(
             status,
         ),
     }
+
+
 
 
 # ==================================================
@@ -641,7 +805,10 @@ def route_triage(
     state: BankingState,
 ) -> str:
 
-    if state.route == "investigate":
+    if state.route in {
+        "assist",
+        "investigate",
+    }:
 
         return "investigator"
 
@@ -697,7 +864,10 @@ def route_revision(
     state: BankingState,
 ) -> str:
 
-    if state.route == "investigate":
+    if state.route in {
+        "assist",
+        "investigate",
+    }:
 
         return "investigator"
 

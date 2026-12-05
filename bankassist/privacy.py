@@ -84,9 +84,16 @@ SENSITIVE_PATTERNS = (
             r"\b(?:bank account|account|"
             r"routing|card|customer|"
             r"transaction|reference)"
-            r"\s*(?:number|no\.?|id|#)"
-            r"\s*(?:is\s+|[:=]\s*)?"
-            r"[A-Z0-9][A-Z0-9 -]{3,33}",
+            r"\s*(?:number\b|no\b\.?|id\b|#)"
+            r"\s*(?:is\s+)?"
+            r"(?:"
+            r"[:=]\s*[A-Z0-9][A-Z0-9 -]{3,33}\b"
+            r"|"
+            r"\d(?:[ -]?\d){3,33}\b"
+            r"|"
+            r"(?=[A-Z0-9-]*\d)"
+            r"[A-Z0-9][A-Z0-9-]{3,33}\b"
+            r")",
             re.IGNORECASE,
         ),
     ),

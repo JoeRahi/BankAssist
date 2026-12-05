@@ -90,7 +90,40 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 initialize_workspace()
-if "bankassist_page" not in st.session_state:
+
+# Keep internal page identifiers unchanged for compatibility
+# with the existing workspace and navigation callbacks.
+PAGE_LABELS = {
+    "Overview": "Home",
+    "Banking assistant": "Ask BankAssist",
+    "Knowledge center": "Banking Library",
+    "Banking insights": "Complaint Analytics",
+    "AI settings": "AI Settings",
+}
+
+PAGE_DESCRIPTIONS = {
+    "Overview": (
+        "Explore available banking services and learn how "
+        "BankAssist works."
+    ),
+    "Banking assistant": (
+        "Ask a banking question or get help with a "
+        "transaction problem."
+    ),
+    "Knowledge center": (
+        "Search banking intent examples and official US "
+        "regulatory references."
+    ),
+    "Banking insights": (
+        "Explore statistics from real CFPB consumer "
+        "complaint records."
+    ),
+    "AI settings": (
+        "Choose your AI provider and inspect its configuration."
+    ),
+}
+
+if st.session_state.get("bankassist_page") not in PAGE_LABELS:
     st.session_state.bankassist_page = "Overview"
 
 
@@ -100,31 +133,59 @@ def new_request():
 
 
 with st.sidebar:
-    st.markdown('<div class="bank-brand">BankAssist<small>Consumer banking support</small></div>',
-                unsafe_allow_html=True)
-    st.button("＋ New request", type="primary", width="stretch", on_click=new_request,
-              help="Replaces the current session case.")
+    st.markdown(
+        """
+        <div class="bank-brand">
+            BankAssist
+            <small>AI-powered banking assistance</small>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.button(
+        "＋ Ask a new question",
+        type="primary",
+        width="stretch",
+        on_click=new_request,
+        help="Start a new request and replace the current session case.",
+    )
+
     st.divider()
-    st.caption("WORKSPACE")
+    st.caption("NAVIGATION")
+
     page = st.radio(
         "Navigation",
-        [
-            "Overview",
-            "Banking assistant",
-            "Knowledge center",
-            "Banking insights",
-            "AI settings",
-        ],
+        list(PAGE_LABELS),
+        format_func=lambda value: PAGE_LABELS[value],
         key="bankassist_page",
         label_visibility="collapsed",
     )
+
+    st.caption(PAGE_DESCRIPTIONS[page])
+
     st.divider()
-    st.caption("SERVICE INFORMATION")
-    provider = st.session_state.get("bankassist_preferred_provider", DEFAULT_PROVIDER)
-    st.markdown("**AI provider**")
+    st.caption("SERVICE COVERAGE")
+
+    st.markdown("**International assistance**")
+    st.caption("General banking knowledge and practical guidance.")
+
+    st.markdown("**US regulatory assistance**")
+    st.caption("Evidence-based guidance for supported consumer disputes.")
+
+    st.divider()
+    st.caption("AI CONFIGURATION")
+
+    provider = st.session_state.get(
+        "bankassist_preferred_provider",
+        DEFAULT_PROVIDER,
+    )
+
+    st.markdown("**Selected AI provider**")
     st.caption(PROVIDER_LABELS.get(provider, provider))
-    st.caption("US consumer banking · Educational assistance")
-    st.caption(f"COE548 · v{APP_VERSION}")
+
+    st.caption(f"University project · COE548 · v{APP_VERSION}")
+
 
 if page == "Overview":
     render_home()

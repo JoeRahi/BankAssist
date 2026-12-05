@@ -34,6 +34,12 @@ Jurisdiction = Literal[
     "UNKNOWN",
 ]
 
+AssistanceMode = Literal[
+    "general",
+    "practical",
+    "regulatory",
+]
+
 AccountPurpose = Literal[
     "consumer",
     "business",
@@ -92,6 +98,11 @@ class BankAssistSchema(BaseModel):
 
 class CaseContext(BankAssistSchema):
     """Non-sensitive facts supplied by the user."""
+
+    country_code: str | None = Field(
+        default=None,
+        pattern=r"^[A-Z]{2}$",
+    )
 
     jurisdiction: Jurisdiction = "UNKNOWN"
 
@@ -239,7 +250,10 @@ class TriageResult(BankAssistSchema):
 
     clarifying_questions: list[str]
 
+    assistance_mode: AssistanceMode = "regulatory"
+
     route: Literal[
+        "assist",
         "investigate",
         "clarify",
         "refer",
@@ -249,6 +263,23 @@ class TriageResult(BankAssistSchema):
 
     @model_validator(mode="after")
     def validate_route(self):
+
+        if (
+            self.route == "assist"
+            and self.assistance_mode == "regulatory"
+        ):
+            raise ValueError(
+                "General assistance requires "
+                "general or practical mode."
+            )
+
+        if (
+            self.route == "investigate"
+            and self.assistance_mode != "regulatory"
+        ):
+            raise ValueError(
+                "Investigation requires regulatory mode."
+            )
 
         if self.route == "clarify":
 
@@ -378,6 +409,41 @@ class InvestigationResult(BankAssistSchema):
 
         return self
 
+# ==================================================
+# General banking assistance structured output
+# ==================================================
+
+class GeneralAssistanceResult(BankAssistSchema):
+    """Non-regulatory banking guidance."""
+
+    answer: str = Field(
+        min_length=1,
+        description=(
+            "A clear and useful answer to the "
+            "customer's banking question."
+        ),
+    )
+
+    recommended_actions: list[str] = Field(
+        description=(
+            "Practical and safe next steps, "
+            "when applicable."
+        ),
+    )
+
+    missing_facts: list[str] = Field(
+        description=(
+            "Information that could improve "
+            "the guidance."
+        ),
+    )
+
+    limitations: list[str] = Field(
+        description=(
+            "Relevant uncertainties, bank-specific "
+            "dependencies and coverage limitations."
+        ),
+    )
 
 # ==================================================
 # 9. Deterministic timeline result
@@ -619,6 +685,10 @@ class CaseReport(BankAssistSchema):
         "incomplete",
     ]
 
+    assistance_mode: AssistanceMode = "regulatory"
+
+    general_assistance: GeneralAssistanceResult | None = None
+
     intent: str = "unknown"
 
     summary: str
@@ -690,6 +760,47 @@ class CaseReport(BankAssistSchema):
                     "Dispute drafts require a completed "
                     "and approved case."
                 )
+
+        if self.assistance_mode == "regulatory":
+
+            if self.general_assistance is not None:
+                raise ValueError(
+                    "Regulatory reports cannot contain "
+                    "general assistance output."
+                )
+
+        else:
+
+            if (
+                self.claims
+                or self.recommended_actions
+                or self.evidence
+                or self.timeline is not None
+                or self.dispute_draft is not None
+            ):
+                raise ValueError(
+                    "General assistance cannot contain "
+                    "regulatory investigation outputs."
+                )
+
+            if (
+                self.status == "completed"
+                and self.general_assistance is None
+            ):
+                raise ValueError(
+                    "Completed general assistance "
+                    "requires an answer."
+                )
+
+            if (
+                self.status != "completed"
+                and self.general_assistance is not None
+            ):
+                raise ValueError(
+                    "Unapproved general assistance "
+                    "cannot be published."
+                )
+
 
         available_ids = {
             item.id for item in self.evidence
