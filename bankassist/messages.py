@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from langchain_core.messages import (
     AIMessage,
     HumanMessage,
+    SystemMessage,
     ToolMessage,
     BaseMessage,
 )
@@ -69,6 +70,59 @@ class PhaseResult:
 # Privacy-checked case information
 # ==================================================
 
+def validate_conversation_history(history):
+    """Revalidate all retained context before it reaches an LLM."""
+
+    if (
+        not isinstance(history, list)
+        or len(history) > MAX_HISTORY_TURNS
+    ):
+        raise ValueError("Invalid conversation history.")
+
+    checked = []
+
+    for item in history:
+
+        turn = ConversationTurn.model_validate(
+            item.model_dump()
+            if isinstance(item, ConversationTurn)
+            else item
+        )
+
+        data = turn.model_dump()
+
+        data["question"] = require_safe_text(
+            turn.question
+        )
+
+        data["answer_summary"] = require_safe_text(
+            turn.answer_summary
+        )
+
+        data["reviewed_points"] = [
+            require_safe_text(point)
+            for point in turn.reviewed_points
+        ]
+
+        for record in data["clarifications"]:
+
+            record["questions"] = [
+                require_safe_text(question)
+                for question in record["questions"]
+            ]
+
+            record["answer"] = require_safe_text(
+                record["answer"]
+            )
+
+        checked.append(
+            ConversationTurn.model_validate(data)
+        )
+
+    return checked
+
+
+
 def safe_case_payload(
     state: BankingState,
 ) -> dict:
@@ -104,7 +158,7 @@ def safe_case_payload(
             ),
         })
 
-    return {
+    payload = {
         "description": description,
         "context": state.context.model_dump(
             mode="json"
@@ -112,10 +166,74 @@ def safe_case_payload(
         "clarifications": clarifications,
     }
 
+    if state.conversation_history:
+
+        history = validate_conversation_history(
+            state.conversation_history
+        )
+
+        payload["previous_turns"] = [
+            turn.model_dump(mode="json")
+            for turn in history
+        ]
+
+    return payload
+
+
 
 # ==================================================
 # JSON serialization
 # ==================================================
+
+
+FOLLOWUP_INSTRUCTIONS = """
+CONVERSATION CONTEXT:
+
+- The current case description is the newest user request.
+- Previous turns provide background for understanding
+  references and related questions.
+- Answer the newest request, not an earlier question.
+- Previous answers are AI-generated content, not confirmed
+  transaction facts or independently verified evidence.
+- Only the current structured context establishes confirmed
+  transaction details.
+- Do not transfer facts from an earlier transaction to a
+  different transaction.
+- If the user introduces a different transaction, ask for
+  clarification when needed rather than assuming details.
+- Prior regulatory conclusions are not a substitute for
+  retrieving and validating evidence for the current request.
+- Continue applying all banking scope, privacy, safety
+  and regulatory eligibility requirements.
+""".strip()
+
+
+def add_followup_instructions(state, messages):
+
+    if not state.conversation_history:
+        return list(messages)
+
+    if (
+        not messages
+        or not isinstance(messages[0], SystemMessage)
+        or not isinstance(messages[0].content, str)
+    ):
+        raise ValueError("Invalid follow-up prompt.")
+
+    system_message = SystemMessage(
+        content=(
+            messages[0].content
+            + "\n\n"
+            + FOLLOWUP_INSTRUCTIONS
+        )
+    )
+
+    return [
+        system_message,
+        *messages[1:],
+    ]
+
+
 
 def to_json(value) -> str:
     """Serialize structured data for an agent prompt."""
@@ -209,6 +327,97 @@ def run_tool_phase(
     stop_after_tools: bool = False,
 ) -> PhaseResult:
     """Execute only authorized tools requested by an LLM."""
+
+    try:
+
+        messages = add_followup_instructions(
+            state,
+            messages,
+        )
+
+    except ValueError:
+
+        return PhaseResult(
+            error="Unable to prepare follow-up context."
+        )
+
+    try:
+
+        messages = add_followup_instructions(
+            state,
+            messages,
+        )
+
+    except ValueError:
+
+        return PhaseResult(
+            error="Unable to prepare follow-up context."
+        )
+
+    try:
+
+        messages = add_followup_instructions(
+            state,
+            messages,
+        )
+
+    except ValueError:
+
+        return PhaseResult(
+            error="Unable to prepare follow-up context."
+        )
+
+    try:
+
+        messages = add_followup_instructions(
+            state,
+            messages,
+        )
+
+    except ValueError:
+
+        return PhaseResult(
+            error="Unable to prepare follow-up context."
+        )
+
+    try:
+
+        messages = add_followup_instructions(
+            state,
+            messages,
+        )
+
+    except ValueError:
+
+        return PhaseResult(
+            error="Unable to prepare follow-up context."
+        )
+
+    try:
+
+        messages = add_followup_instructions(
+            state,
+            messages,
+        )
+
+    except ValueError:
+
+        return PhaseResult(
+            error="Unable to prepare follow-up context."
+        )
+
+    try:
+
+        messages = add_followup_instructions(
+            state,
+            messages,
+        )
+
+    except ValueError:
+
+        return PhaseResult(
+            error="Unable to prepare follow-up context."
+        )
 
     result = PhaseResult(
         messages=list(messages)
@@ -524,6 +733,19 @@ def run_structured_phase(
     agent: str,
 ) -> PhaseResult:
     """Return validated Pydantic output and actual messages."""
+
+    try:
+
+        messages = add_followup_instructions(
+            state,
+            messages,
+        )
+
+    except ValueError:
+
+        return PhaseResult(
+            error="Unable to prepare follow-up context."
+        )
 
     result = PhaseResult(
         messages=list(messages)
