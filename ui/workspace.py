@@ -1708,6 +1708,13 @@ def render_workspace():
 
         st.subheader("Multi-agent execution")
 
+        if state.error_message:
+
+            st.error("Workflow execution error")
+
+            st.text(state.error_message)
+
+
         st.markdown(
             "**Triage Agent:** identifies the banking issue "
             "and selects the assistance mode."
