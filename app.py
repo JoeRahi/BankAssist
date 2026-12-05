@@ -6,6 +6,8 @@ from bankassist.config import APP_VERSION, DEFAULT_PROVIDER
 
 from ui.home import render_home
 from ui.project_demo import render_project_demo
+from ui.analytics import render_analytics
+from ui.settings import render_settings
 
 from ui.workspace import (
     initialize_workspace,
@@ -98,23 +100,7 @@ initialize_workspace()
 
 # Keep internal page identifiers unchanged for compatibility
 # with the existing workspace and navigation callbacks.
-PAGE_LABELS = {
-    "Overview": "Overview",
-    "Banking assistant": "Banking Chat",
-    "Project demo": "System Demo",
-}
 
-PAGE_DESCRIPTIONS = {
-    "Overview": (
-        "Project architecture and agent responsibilities."
-    ),
-    "Banking assistant": (
-        "Interactive banking questions and conversation."
-    ),
-    "Project demo": (
-        "Live execution and technical inspection."
-    ),
-}
 
 if st.session_state.get("bankassist_page") not in PAGE_LABELS:
     st.session_state.bankassist_page = "Overview"
