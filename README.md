@@ -12,6 +12,12 @@ BankAssist is an educational banking assistant built with LangChain and LangGrap
 - System Demo for inspecting actual agent execution, tool calls, messages and state changes.
 - Complaint analytics based on real CFPB data and configurable API providers.
 
+## Project scope and limitations
+
+BankAssist provides general banking explanations and practical troubleshooting without requiring a US account. Detailed regulatory investigations are limited to supported US consumer banking cases: duplicate or unrecognized card payments, compromised or lost cards, unrecognized ATM withdrawals or direct debits, and failed or missing transfers. The system checks the confirmed jurisdiction, account purpose, payment method and intent before choosing a regulatory route. It asks for missing essential details or provides practical guidance when regulatory investigation is not supported. Unrelated questions are referred instead of triggering banking retrieval.
+
+The reference collection is a selected set of CFPB regulations and guidance, not a complete legal database. The analytics dataset is a 2025 subset covering credit cards, checking/savings accounts and money transfers or related money services. Complaint records are used only for descriptive charts, not as evidence for individual disputes. BankAssist does not access bank accounts, verify transactions or submit disputes.
+
 ## Requirements
 
 - Windows with Python 3.11 (tested with Python 3.11.9).
@@ -128,17 +134,17 @@ Open [http://localhost:8501](http://localhost:8501). If port 8501 is occupied, u
 
 To verify the installation, open Data Analytics and check that the charts load. Then open System Demo, choose your configured provider, select the duplicate debit card payment scenario, confirm consent to send fictional scenario data and click **Run workflow**. Inspect the resulting workflow and answer. If an API call fails, check the key, model, account confirmation and provider quota.
 
-Use fictional or non-sensitive information only. BankAssist is not a banking service and does not verify transactions, guarantee refunds or submit disputes.
+Use fictional or non-sensitive information only. This educational prototype does not guarantee refunds.
 
-## Testing (optional)
+## Optional: automated tests
 
-Run the automated tests from the project root:
+To check the implementation without running the interactive demo, run the automated tests from the project root:
 
 ```bash
 python -m pytest tests/ -q
 ```
 
-The recorded regression result was 95 passed and 7 skipped (opt-in live tests). Offline retrieval benchmark results are included in `results/evaluation/`. Detailed evaluation and architecture are discussed in the project report.
+The opt-in live tests are skipped by default. Evaluation methodology and results are presented in the project report; running an evaluation is not required to launch BankAssist.
 
 ## Datasets and references
 
@@ -166,6 +172,4 @@ main.py       Command-line entry point
 
 ## Team members
 
-<!-- Replace with actual team names and contributions before submission. -->
-
-[Team members and contributions]
+[Add actual team members and their contributions before submission.]
