@@ -1285,13 +1285,55 @@ def render_followup(state):
 
     report = state.final_report
 
-    if (
-        report is None
-        or report.status != "completed"
-        or report.review is None
-        or report.review.decision != "approve"
-    ):
+    if state.status not in {
+        "completed",
+        "referred",
+        "incomplete",
+    }:
         return
+
+    graph = st.session_state.bankassist_graph
+
+    current_config = st.session_state.bankassist_config
+
+    previous_cases = st.session_state.get(
+        "bankassist_previous_cases", []
+    )
+
+    anchor = None
+    anchor_config = None
+
+    # Find the latest approved answer.
+    # Rejected questions must not become trusted AI context.
+
+    candidates = [current_config] + [
+        entry["config"]
+        for entry in reversed(previous_cases)
+    ]
+
+    for candidate_config in candidates:
+
+        candidate = get_case_state(
+            graph,
+            candidate_config,
+        )
+
+        report = candidate.final_report
+
+        if (
+            candidate.status == "completed"
+            and candidate.privacy_checked
+            and candidate.provider == state.provider
+            and report is not None
+            and report.status == "completed"
+            and report.review is not None
+            and report.review.decision == "approve"
+        ):
+
+            anchor = candidate
+            anchor_config = candidate_config
+            break
+
 
     previous_cases = st.session_state.get(
         "bankassist_previous_cases",
