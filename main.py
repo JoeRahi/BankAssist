@@ -51,8 +51,8 @@ def parse_arguments():
 
     parser = argparse.ArgumentParser(
         description=(
-            "BankAssist: multi-agent US consumer "
-            "banking assistance."
+            "BankAssist: multi-agent international banking "
+            "assistance and specialized US regulatory investigations."
         )
     )
 
@@ -120,7 +120,11 @@ def print_header(provider):
     print(f"Selected provider: {provider}")
 
     print(
-        "Scope: US consumer banking"
+        "Scope: International general and practical banking assistance"
+    )
+
+    print(
+        "Regulatory coverage: Supported US consumer banking cases"
     )
 
     print(
@@ -222,7 +226,7 @@ def create_interactive_case() -> CaseInput:
     while True:
 
         description = input(
-            "\nDescribe your banking issue:\n> "
+            "\nAsk a banking question or describe a problem:\n> "
         ).strip()
 
         screened = screen_text(
@@ -239,6 +243,25 @@ def create_interactive_case() -> CaseInput:
             continue
 
         break
+
+
+    print(
+        "\nGeneral banking questions do not require "
+        "transaction or account information."
+    )
+
+    add_context = input(
+        "Would you like to provide additional banking "
+        "details? [y/N]: "
+    ).strip().lower()
+
+    if add_context not in {"y", "yes"}:
+
+        return CaseInput(
+            description=screened.safe_text,
+            context=CaseContext(),
+        )
+
 
     jurisdiction = choose_value(
         "Jurisdiction",
