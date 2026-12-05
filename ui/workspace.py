@@ -608,9 +608,17 @@ def render_clarification(state):
 
 def render_usage(records):
     usage = summarize_usage(records)
-    for col, (name, value) in zip(st.columns(3), [("API attempts", usage["attempts"]),
-                 ("Reported tokens", f'{usage["known_total_tokens"]:,}'), ("API latency", f'{usage["api_latency_seconds"]:.2f} s')]):
+
+    tokens = usage["known_total_tokens"]
+    latency = usage["api_latency_seconds"]
+
+    for col, (name, value) in zip(st.columns(3), [
+        ("API attempts", usage["attempts"]),
+        ("Reported tokens", f"{tokens:,}" if tokens is not None else "N/A"),
+        ("API latency", f"{latency:.2f} s" if latency is not None else "N/A"),
+    ]):
         col.metric(name, value)
+
     st.caption(f'Successful: {usage["successful_requests"]} · Failed: {usage["failed_requests"]} · Rate-limited: {usage["rate_limited_requests"]}')
     st.caption("Reported tokens only; API latency excludes local processing and is not total case duration.")
     cost = usage["known_reported_cost"]
