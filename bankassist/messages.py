@@ -327,85 +327,6 @@ def run_tool_phase(
     stop_after_tools: bool = False,
 ) -> PhaseResult:
     """Execute only authorized tools requested by an LLM."""
-
-    try:
-
-        messages = add_followup_instructions(
-            state,
-            messages,
-        )
-
-    except ValueError:
-
-        return PhaseResult(
-            error="Unable to prepare follow-up context."
-        )
-
-    try:
-
-        messages = add_followup_instructions(
-            state,
-            messages,
-        )
-
-    except ValueError:
-
-        return PhaseResult(
-            error="Unable to prepare follow-up context."
-        )
-
-    try:
-
-        messages = add_followup_instructions(
-            state,
-            messages,
-        )
-
-    except ValueError:
-
-        return PhaseResult(
-            error="Unable to prepare follow-up context."
-        )
-
-    try:
-
-        messages = add_followup_instructions(
-            state,
-            messages,
-        )
-
-    except ValueError:
-
-        return PhaseResult(
-            error="Unable to prepare follow-up context."
-        )
-
-    try:
-
-        messages = add_followup_instructions(
-            state,
-            messages,
-        )
-
-    except ValueError:
-
-        return PhaseResult(
-            error="Unable to prepare follow-up context."
-        )
-
-    try:
-
-        messages = add_followup_instructions(
-            state,
-            messages,
-        )
-
-    except ValueError:
-
-        return PhaseResult(
-            error="Unable to prepare follow-up context."
-        )
-
     try:
 
         messages = add_followup_instructions(
@@ -434,7 +355,7 @@ def run_tool_phase(
         )
 
         return result
-
+        
     if not tools:
 
         result.error = (
