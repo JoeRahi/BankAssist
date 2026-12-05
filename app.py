@@ -112,6 +112,9 @@ PAGE_DESCRIPTIONS = {
         "Ask a banking question or get help with a "
         "transaction problem."
     ),
+    "Project demo": (
+        "See BankAssist in action with a live demonstration."
+    ),
     "Knowledge center": (
         "Search banking intent examples and official US "
         "regulatory references."
