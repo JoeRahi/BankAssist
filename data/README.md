@@ -3,7 +3,7 @@
 ## BANKING77
 
 - Source: [PolyAI BANKING77](https://github.com/PolyAI-LDN/task-specific-datasets/tree/master/banking_data)
-- License: [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/)
+License: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - Training records: 10,003
 - Test records: 3,080
 - Banking intents: 77
