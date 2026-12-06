@@ -174,4 +174,6 @@ main.py       Command-line entry point
 
 ## Team members
 
-[Add actual team members and their contributions before submission.]
+Joe Rahi ([@JoeRahi](https://github.com/JoeRahi)) and Mabelle Attieh ([@MabelleAttieh](https://github.com/MabelleAttieh)), Lebanese American University, Department of Electrical and Computer Engineering, COE548 final project.
+
+Both members worked collaboratively throughout the development of BankAssist. They took part in designing the system architecture and implemented the project step by step, without a strict division of tasks. They jointly contributed to agent development, tool integration, retrieval mechanisms, interface development, testing, debugging and evaluation. All major technical decisions were made collaboratively.
